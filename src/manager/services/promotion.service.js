@@ -7,6 +7,7 @@ import UserCoupon from '../../models/UserCoupon.js';
 import User from '../../models/User.js';
 import AppError from '../../utils/AppError.js';
 import { ErrorCode } from '../../constants/codes.js';
+import { PosItem, orderHasPosItem } from '../../constants/posItems.js';
 import { snapshotCoupon, resolveCouponExpiresAt } from '../../services/coupons.js';
 import { saleAt } from '../../services/transactions.js';
 import {
@@ -196,13 +197,8 @@ export async function issueJoinGift(user) {
   return tryClaimAndIssue(user, promotion, `join:${promotion.key}`);
 }
 
-/** POS line that means the welcome coupon was already used in store. */
-export const POS_JOIN_GIFT_ITEM = '新客入會禮';
-
 export function orderHasPosJoinGift(order) {
-  return (order?.items || []).some(
-    (item) => String(item?.name || '').trim() === POS_JOIN_GIFT_ITEM
-  );
+  return orderHasPosItem(order, PosItem.JOIN_GIFT);
 }
 
 async function findJoinPromotion() {
@@ -288,89 +284,59 @@ export async function redeemPosJoinGift(user, { usedAt = new Date() } = {}) {
   return { action, coupon: issued };
 }
 
-/** POS line that means the legacy-member rebate was already used in store. */
-export const POS_LEGACY_REBATE_ITEM = '舊會員回饋金';
-const LEGACY_REBATE_COUPON_NAME = '舊會員回饋';
-
 export function orderHasPosLegacyRebate(order) {
-  return (order?.items || []).some(
-    (item) => String(item?.name || '').trim() === POS_LEGACY_REBATE_ITEM
-  );
+  return orderHasPosItem(order, PosItem.LEGACY_TO_BLACK);
 }
 
-const GOLD_MEMBERSHIP_MS = 365 * 24 * 60 * 60 * 1000;
+const LEGACY_REBATE_MEMBERSHIP_MS = 365 * 24 * 60 * 60 * 1000;
 
-/** Raise a legacy-rebate member to gold. Black (and gold) stay as they are. */
-export async function promoteLegacyMemberToGold(user, { from = new Date() } = {}) {
-  const gold = requireVip(getVipBySlug('gold')?.id);
-  if (!gold) return 'skipped';
+/**
+ * Raise a legacy-rebate member to black.
+ * Already-black members stay as they are.
+ */
+export async function promoteLegacyMemberToBlack(user, { from = new Date() } = {}) {
+  const black = requireVip(getVipBySlug('black')?.id);
+  if (!black) return 'skipped';
 
   const current = getVipById(user.vip);
-  if ((current?.rank || 0) >= (gold.rank || 2)) return 'already';
+  if ((current?.rank || 0) >= (black.rank || 3)) return 'already';
 
   const start = new Date(from);
   const vipExpiresAt = new Date(
-    (Number.isNaN(start.getTime()) ? Date.now() : start.getTime()) + GOLD_MEMBERSHIP_MS
+    (Number.isNaN(start.getTime()) ? Date.now() : start.getTime()) +
+      LEGACY_REBATE_MEMBERSHIP_MS
   );
   await User.updateOne(
     { _id: user._id },
     {
       $set: {
-        vip: gold._id,
+        vip: black._id,
         vipExpiresAt,
         vipExpiresForever: false,
         vipExpiresManual: false,
       },
     }
   );
-  user.vip = gold._id;
+  user.vip = black._id;
   user.vipExpiresAt = vipExpiresAt;
   user.vipExpiresForever = false;
   user.vipExpiresManual = false;
   return 'upgraded';
 }
 
+/** @deprecated Use promoteLegacyMemberToBlack — legacy rebate now maps to black. */
+export async function promoteLegacyMemberToGold(user, opts) {
+  return promoteLegacyMemberToBlack(user, opts);
+}
+
 /**
- * Transaction contains 舊會員回饋金: become gold, and record the 100-yuan rebate as used.
- * Once per member. An existing unused rebate coupon is redeemed instead of issuing another.
+ * Transaction contains 舊會員轉黑卡: become black.
+ * No coupon is issued for this path anymore.
  */
 export async function redeemPosLegacyRebate(user, { usedAt = new Date() } = {}) {
   if (!user?._id) return null;
-
-  const vip = await promoteLegacyMemberToGold(user, { from: usedAt });
-
-  const coupon = await Coupon.findOne({
-    name: LEGACY_REBATE_COUPON_NAME,
-    enabled: { $ne: false },
-  });
-  if (!coupon) return { action: 'skipped', vip };
-
-  const existing = await UserCoupon.find({
-    user: user._id,
-    coupon: coupon._id,
-  }).sort({ issuedAt: 1, createdAt: 1 });
-
-  const used = existing.find((item) => item.status === 'used');
-  if (used) return { action: 'already', vip, coupon: used };
-
-  const open = existing.find((item) => item.status !== 'used');
-  if (open) {
-    open.status = 'used';
-    open.usedAt = usedAt;
-    await open.save();
-    return { action: 'redeemed', vip, coupon: open };
-  }
-
-  const issued = await UserCoupon.create({
-    user: user._id,
-    ...snapshotCoupon(coupon),
-    status: 'used',
-    source: 'manual',
-    issuedAt: usedAt,
-    usedAt,
-    expiresAt: resolveCouponExpiresAt(coupon, usedAt),
-  });
-  return { action: 'issued', vip, coupon: issued };
+  const vip = await promoteLegacyMemberToBlack(user, { from: usedAt });
+  return { action: vip === 'already' ? 'already' : vip, vip };
 }
 
 /** Apply in-store coupon lines on one imported order. */
@@ -417,32 +383,38 @@ async function backfillPosItem(itemName, redeem) {
 
 /** One welcome-coupon redemption per member who already has the POS line. */
 export async function backfillPosJoinGifts() {
-  return backfillPosItem(POS_JOIN_GIFT_ITEM, redeemPosJoinGift);
+  return backfillPosItem(PosItem.JOIN_GIFT, redeemPosJoinGift);
 }
 
 /** One legacy-rebate redemption per member who already has the POS line. */
 export async function backfillPosLegacyRebates() {
-  return backfillPosItem(POS_LEGACY_REBATE_ITEM, redeemPosLegacyRebate);
+  return backfillPosItem(PosItem.LEGACY_TO_BLACK, redeemPosLegacyRebate);
 }
 
-/** Anyone holding 舊會員回饋 is at least gold. Does not change coupon status. */
+/**
+ * Anyone with POS 舊會員轉黑卡 becomes black.
+ * Does not issue black upgrade gifts.
+ */
 export async function promoteLegacyRebateHolders() {
-  const coupon = await Coupon.findOne({ name: LEGACY_REBATE_COUPON_NAME });
-  if (!coupon) return [];
+  const userIds = await Transaction.distinct('user', {
+    'items.name': PosItem.LEGACY_TO_BLACK,
+  });
 
-  const userIds = await UserCoupon.distinct('user', { coupon: coupon._id });
   const results = [];
   for (const id of userIds) {
+    if (!id) continue;
     const user = await User.findById(id);
     if (!user) {
       results.push({ userId: String(id), vip: 'missing-user' });
       continue;
     }
-    const vip = await promoteLegacyMemberToGold(user);
+    const prev = getVipById(user.vip);
+    const vip = await promoteLegacyMemberToBlack(user);
     results.push({
       userId: String(user._id),
       mobile: user.mobile || '',
       displayName: user.displayName || '',
+      prevVip: prev?.slug || '',
       vip,
     });
   }
