@@ -17,6 +17,18 @@ import {
   normalizePermissionTemplateId,
 } from '../../utils/managerPermission.js';
 
+const PASSWORD_ALPHABET =
+  'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+
+function randomPassword(length = 10) {
+  const bytes = crypto.randomBytes(length);
+  let password = '';
+  for (let i = 0; i < length; i += 1) {
+    password += PASSWORD_ALPHABET[bytes[i] % PASSWORD_ALPHABET.length];
+  }
+  return password;
+}
+
 async function issueManagerToken(manager) {
   const tokenDoc = await Token.create({
     token: crypto.randomBytes(32).toString('hex'),
@@ -35,7 +47,6 @@ async function ensureDefaultTemplates() {
       doc = await PermissionTemplate.create({
         name: seed.name,
         description: seed.description,
-        bgColor: seed.bgColor,
         isSuperUser: seed.isSuperUser,
         authScope: normalizeAuthScope(seed.authScope),
       });
@@ -177,8 +188,10 @@ export async function listManagers() {
 export async function createManager(body = {}) {
   const username = String(body.username || '').trim().toLowerCase();
   const name = String(body.name || '').trim();
-  const password = String(body.password || '');
-  const templateId = await normalizePermissionTemplateId(
+  const suppliedPassword = String(body.password || '');
+  const generatedPassword = !suppliedPassword;
+  const password = generatedPassword ? randomPassword() : suppliedPassword;
+  let templateId = await normalizePermissionTemplateId(
     body.permissionTemplateId ?? body.permissionTemplate
   );
 
@@ -188,11 +201,15 @@ export async function createManager(body = {}) {
       ErrorCode.BAD_REQUEST
     );
   }
-  if (!password || password.length < 6) {
+  if (!generatedPassword && password.length < 6) {
     throw new AppError(
       { field: 'password', message: '密碼至少 6 碼' },
       ErrorCode.BAD_REQUEST
     );
+  }
+  if (!templateId) {
+    const templates = await ensureDefaultTemplates();
+    templateId = templates.get(TYPE_TO_TEMPLATE_NAME.staff)?._id || null;
   }
   if (!templateId) {
     throw new AppError(
@@ -226,7 +243,9 @@ export async function createManager(body = {}) {
   await manager.save();
   await manager.populate('permissionTemplate');
 
-  return { manager: manager.toSafeJSON() };
+  const result = { manager: manager.toSafeJSON() };
+  if (generatedPassword) result.password = password;
+  return result;
 }
 
 export async function updateManager(id, body = {}) {

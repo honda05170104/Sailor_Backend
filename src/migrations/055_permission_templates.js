@@ -17,14 +17,12 @@ export default {
         doc = await PermissionTemplate.create({
           name: seed.name,
           description: seed.description,
-          bgColor: seed.bgColor,
           isSuperUser: seed.isSuperUser,
           authScope: normalizeAuthScope(seed.authScope),
         });
         console.log(`  created template: ${seed.name}`);
       } else {
         doc.description = seed.description;
-        doc.bgColor = seed.bgColor;
         doc.isSuperUser = seed.isSuperUser;
         doc.authScope = normalizeAuthScope(seed.authScope);
         await doc.save();

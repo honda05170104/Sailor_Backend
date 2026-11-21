@@ -1,6 +1,11 @@
 import asyncHandler from "../../middleware/asyncHandler.js";
 import { success } from "../../utils/response.js";
+import AppError from "../../utils/AppError.js";
+import { ErrorCode } from "../../constants/codes.js";
+import { managerHasPermission } from "../../utils/managerPermission.js";
 import * as memberService from "../services/member.service.js";
+
+const BALANCE_FIELDS = ["prepaidFeed", "storedCredit", "storedCreditDelta"];
 
 export const list = asyncHandler(async (req, res) => {
   const data = await memberService.listMembers(
@@ -26,6 +31,14 @@ export const setTags = asyncHandler(async (req, res) => {
 });
 
 export const update = asyncHandler(async (req, res) => {
+  const body = req.body || {};
+  if (
+    BALANCE_FIELDS.some((field) => body[field] !== undefined) &&
+    !managerHasPermission(req.manager, req.permissionTemplate, "canAdjustMemberBalance")
+  ) {
+    throw new AppError("您沒有此權限", ErrorCode.FORBIDDEN);
+  }
+
   const data = await memberService.updateMember(
     req.params.id,
     req.body || {},

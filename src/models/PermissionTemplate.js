@@ -30,17 +30,6 @@ const permissionTemplateSchema = new mongoose.Schema(
       default: '',
       maxlength: 200,
     },
-    bgColor: {
-      type: String,
-      trim: true,
-      default: '#000000',
-      validate: {
-        validator(v) {
-          return /^#[0-9A-Fa-f]{6}$/.test(v || '');
-        },
-        message: '色碼格式須為 HEX（例如 #2f6bff）',
-      },
-    },
     /** Bypass all authScope checks when true. Not exposed for client edits of other templates. */
     isSuperUser: {
       type: Boolean,
@@ -70,7 +59,6 @@ permissionTemplateSchema.methods.toSafeJSON = function toSafeJSON({
     id: this._id,
     name: this.name,
     description: this.description || '',
-    bgColor: this.bgColor || '#000000',
     authScope: normalizeAuthScope(this.authScope || {}),
     createdAt: this.createdAt,
     updatedAt: this.updatedAt,

@@ -73,14 +73,12 @@ export const DEFAULT_PERMISSION_TEMPLATES = Object.freeze([
   {
     name: '最高權限',
     description: '系統最高權限，略過所有 authScope 檢查',
-    bgColor: '#2f6bff',
     isSuperUser: true,
     authScope: emptyAuthScope(true),
   },
   {
     name: '店長',
     description: '門市營運：會員、行銷、物種、匯入；不可管帳號與權限範本',
-    bgColor: '#ff8c42',
     isSuperUser: false,
     authScope: normalizeAuthScope({
       ...emptyAuthScope(true),
@@ -93,7 +91,6 @@ export const DEFAULT_PERMISSION_TEMPLATES = Object.freeze([
   {
     name: '店員',
     description: '日常查詢、核銷、匯入與開單；不可改規則與群發',
-    bgColor: '#6cc762',
     isSuperUser: false,
     authScope: normalizeAuthScope({
       canViewDashboard: true,

@@ -22,7 +22,6 @@ export function sanitizePermissionTemplateForApi(template, { includeSuperUserFla
     id: obj._id || obj.id,
     name: obj.name,
     description: obj.description || '',
-    bgColor: obj.bgColor || '#000000',
     authScope: normalizeAuthScope(obj.authScope || {}),
     createdAt: obj.createdAt,
     updatedAt: obj.updatedAt,

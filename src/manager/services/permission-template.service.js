@@ -56,9 +56,8 @@ function parseBody(body = {}) {
     );
   }
   const description = String(body.description || '').trim();
-  const bgColor = String(body.bgColor || '#000000').trim();
   const authScope = normalizeAuthScope(body.authScope || {});
-  return { name, description, bgColor, authScope };
+  return { name, description, authScope };
 }
 
 export async function createPermissionTemplate(body = {}) {
@@ -117,7 +116,6 @@ export async function updatePermissionTemplate(id, body = {}) {
 
   template.name = data.name;
   template.description = data.description;
-  template.bgColor = data.bgColor;
   template.authScope = data.authScope;
   await template.save();
 
