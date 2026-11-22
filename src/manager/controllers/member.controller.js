@@ -8,6 +8,9 @@ export const list = asyncHandler(async (req, res) => {
     req.query.line,
     req.query.vip,
     req.query.page,
+    req.query.store,
+    req.query.minSpend,
+    req.query.sort,
   );
   return success(res, data);
 });

@@ -7,7 +7,7 @@ import { applyTagIds } from "../../services/tags.js";
 import { normalizeMobile } from "../../services/orderImport.js";
 import { listUserCoupons } from "./coupon.service.js";
 import { listUserPets } from "../../user/services/pet.service.js";
-import { requireStore, defaultStore } from "../../data/stores.js";
+import { requireStore, defaultStore, getStoreById } from "../../data/stores.js";
 import { requireVip, isBaseVip, getVipById, getVipBySlug } from "../../data/vips.js";
 import {
   getLifetimeSpend,
@@ -84,13 +84,57 @@ function vipStatusFilter(vip) {
   return { vip: found.id };
 }
 
-export function buildMemberFilter(q, line, vip) {
-  const parts = [memberSearchFilter(q), lineStatusFilter(line), vipStatusFilter(vip)].filter(
-    (part) => Object.keys(part).length,
-  );
+function storeFilter(store) {
+  const raw = String(store || "").trim();
+  if (!raw) return {};
+  if (raw === "none") {
+    return {
+      $or: [{ registeredStore: null }, { registeredStore: { $exists: false } }],
+    };
+  }
+
+  const found = getStoreById(raw);
+  if (!found) {
+    throw new AppError(
+      { field: "store", message: "找不到分店" },
+      ErrorCode.BAD_REQUEST,
+    );
+  }
+
+  return { registeredStore: found.storeId };
+}
+
+function spendFilter(minSpend) {
+  const raw = String(minSpend ?? "").trim();
+  if (!raw) return {};
+  const amount = Number(raw);
+  if (!Number.isFinite(amount) || amount < 0) {
+    throw new AppError(
+      { field: "minSpend", message: "累積消費須為 0 以上的數字" },
+      ErrorCode.BAD_REQUEST,
+    );
+  }
+  return { totalSpend: { $gte: amount } };
+}
+
+export function buildMemberFilter(q, line, vip, store, minSpend) {
+  const parts = [
+    memberSearchFilter(q),
+    lineStatusFilter(line),
+    vipStatusFilter(vip),
+    storeFilter(store),
+    spendFilter(minSpend),
+  ].filter((part) => Object.keys(part).length);
   if (!parts.length) return {};
   if (parts.length === 1) return parts[0];
   return { $and: parts };
+}
+
+function memberSort(sort) {
+  if (String(sort || "").trim() === "spend") {
+    return { totalSpend: -1, createdAt: -1 };
+  }
+  return { lastUsedAt: -1, createdAt: -1 };
 }
 
 const MEMBER_PAGE_SIZE = 20;
@@ -101,15 +145,15 @@ function memberPageNumber(page) {
   return n;
 }
 
-export async function listMembers(q, line, vip, page) {
-  const filter = buildMemberFilter(q, line, vip);
+export async function listMembers(q, line, vip, page, store, minSpend, sort) {
+  const filter = buildMemberFilter(q, line, vip, store, minSpend);
   const total = await User.countDocuments(filter);
   const pageCount = Math.max(1, Math.ceil(total / MEMBER_PAGE_SIZE));
   const current = Math.min(memberPageNumber(page), pageCount);
 
   const users = await populateUser(
     User.find(filter)
-      .sort({ lastUsedAt: -1, createdAt: -1 })
+      .sort(memberSort(sort))
       .skip((current - 1) * MEMBER_PAGE_SIZE)
       .limit(MEMBER_PAGE_SIZE),
   );

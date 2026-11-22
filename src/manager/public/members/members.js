@@ -34,17 +34,23 @@
     document.getElementById("member-next").disabled = page >= pageCount;
   }
 
+  function hasMemberFilter() {
+    return Boolean(
+      document.getElementById("member-search").value.trim() ||
+        document.getElementById("member-line-filter").value ||
+        document.getElementById("member-vip-filter").value ||
+        document.getElementById("member-store-filter").value ||
+        document.getElementById("member-min-spend").value.trim(),
+    );
+  }
+
   function renderMembers(users) {
     const rows = document.getElementById("member-rows");
     cachedUsers = users;
 
     if (!users.length) {
       rows.innerHTML = `<tr><td colspan="9" class="empty">${
-        document.getElementById("member-search").value.trim() ||
-        document.getElementById("member-line-filter").value ||
-        document.getElementById("member-vip-filter").value
-          ? "找不到符合的會員"
-          : "尚無會員資料"
+        hasMemberFilter() ? "找不到符合的會員" : "尚無會員資料"
       }</td></tr>`;
       return;
     }
@@ -74,10 +80,16 @@
     const q = document.getElementById("member-search").value.trim();
     const line = document.getElementById("member-line-filter").value;
     const vip = document.getElementById("member-vip-filter").value;
+    const store = document.getElementById("member-store-filter").value;
+    const minSpend = document.getElementById("member-min-spend").value.trim();
+    const sort = document.getElementById("member-sort").value;
     const params = new URLSearchParams();
     if (q) params.set("q", q);
     if (line) params.set("line", line);
     if (vip) params.set("vip", vip);
+    if (store) params.set("store", store);
+    if (minSpend) params.set("minSpend", minSpend);
+    if (sort) params.set("sort", sort);
     if (memberPage > 1) params.set("page", String(memberPage));
     const query = params.toString();
     const data = await api(`/users${query ? `?${query}` : ""}`);
@@ -91,6 +103,27 @@
   }
 
   window.loadMembers = searchMembers;
+
+  function storeOptionLabel(store) {
+    const name = String(store?.name || "").trim();
+    const dash = name.lastIndexOf("-");
+    return dash >= 0 ? name.slice(dash + 1) : name || "分店";
+  }
+
+  function fillStoreOptions(stores) {
+    const select = document.getElementById("member-store-filter");
+    const current = select.value;
+    select.innerHTML =
+      '<option value="">全部分店</option>' +
+      stores
+        .map(
+          (store) =>
+            `<option value="${escapeHtml(store.storeId)}">${escapeHtml(storeOptionLabel(store))}</option>`,
+        )
+        .join("") +
+      '<option value="none">未註冊</option>';
+    if (current) select.value = current;
+  }
 
   function fillVipOptions(vips) {
     const select = document.getElementById("member-vip-filter");
@@ -118,16 +151,28 @@
     searchMembers();
   });
 
+  document.getElementById("member-store-filter").addEventListener("change", () => {
+    searchMembers();
+  });
+
+  document.getElementById("member-sort").addEventListener("change", () => {
+    searchMembers();
+  });
+
+  let minSpendTimer = null;
+  document.getElementById("member-min-spend").addEventListener("input", () => {
+    clearTimeout(minSpendTimer);
+    minSpendTimer = setTimeout(() => {
+      searchMembers();
+    }, 300);
+  });
+
   document.getElementById("member-prev").addEventListener("click", () => {
     if (memberPage > 1) loadMembers(memberPage - 1);
   });
 
   document.getElementById("member-next").addEventListener("click", () => {
     loadMembers(memberPage + 1);
-  });
-
-  document.getElementById("message-open-btn").addEventListener("click", () => {
-    location.href = "/manager/messages";
   });
 
   document.getElementById("member-search").addEventListener("keydown", (event) => {
@@ -155,8 +200,9 @@
     if (!manager) return;
 
     try {
-      const vipData = await api("/vips");
+      const [vipData, branchData] = await Promise.all([api("/vips"), api("/branches")]);
       fillVipOptions(vipData.vips || []);
+      fillStoreOptions(branchData.branches || []);
       await loadMembers();
     } catch {
       /* page data failed independently of auth */

@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 import Pet from '../../models/Pet.js';
 import AppError from '../../utils/AppError.js';
 import { ErrorCode } from '../../constants/codes.js';
-import { uploadImageBuffer } from '../../utils/s3.js';
+import { uploadPetImageBuffer } from '../../utils/s3.js';
 import { PET_SPECIES } from '../../data/petSpecies.js';
 
 const NAME_MAX = 40;
@@ -62,10 +62,7 @@ function parsePetFields(payload = {}) {
 }
 
 async function uploadPhoto(file) {
-  const uploaded = await uploadImageBuffer(file.buffer, {
-    contentType: file.mimetype,
-    folder: 'pets',
-  });
+  const uploaded = await uploadPetImageBuffer(file.buffer, file.mimetype);
   return uploaded.url;
 }
 

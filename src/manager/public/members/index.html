@@ -44,8 +44,13 @@
       <main>
         <div class="page-head">
           <h2>會員</h2>
-          <div class="toolbar">
+        </div>
+        <div class="member-filters">
+          <div class="member-filter-search">
             <input id="member-search" type="search" placeholder="搜尋名字或電話" />
+            <button id="member-search-btn" type="button" onclick="window.loadMembers && window.loadMembers()">搜尋</button>
+          </div>
+          <div class="member-filter-row">
             <select id="member-vip-filter">
               <option value="">全部等級</option>
             </select>
@@ -54,8 +59,14 @@
               <option value="linked">已開通</option>
               <option value="unlinked">未開通</option>
             </select>
-            <button id="member-search-btn" type="button" onclick="window.loadMembers && window.loadMembers()">搜尋</button>
-            <button id="message-open-btn" type="button">群發訊息</button>
+            <select id="member-store-filter">
+              <option value="">全部分店</option>
+            </select>
+            <input id="member-min-spend" type="number" min="0" step="1" placeholder="最低累積消費" />
+            <select id="member-sort">
+              <option value="">最近使用</option>
+              <option value="spend">累積消費</option>
+            </select>
           </div>
         </div>
         <div class="panel">

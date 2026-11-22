@@ -1,16 +1,22 @@
 const { requireAuth, api, showToast, escapeHtml } = window.Manager;
 
-const fromInput = document.getElementById("dashboard-from");
-const toInput = document.getElementById("dashboard-to");
-const grid = document.getElementById("store-grid");
+const monthInput = document.getElementById("dashboard-month");
+const board = document.getElementById("dashboard-board");
 let report = null;
 
 function todayTaipei() {
   return new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Taipei" });
 }
 
-function monthStart(date) {
-  return `${date.slice(0, 7)}-01`;
+function monthBounds(month) {
+  const [year, monthNumber] = String(month || "").split("-").map(Number);
+  if (!year || !monthNumber) return null;
+  const lastDay = new Date(year, monthNumber, 0).getDate();
+  const mm = String(monthNumber).padStart(2, "0");
+  return {
+    from: `${year}-${mm}-01`,
+    to: `${year}-${mm}-${String(lastDay).padStart(2, "0")}`,
+  };
 }
 
 function formatMoney(value) {
@@ -25,56 +31,82 @@ function formatCount(value) {
   return Number(value || 0).toLocaleString("zh-TW");
 }
 
-function cardHtml(card, { total = false } = {}) {
-  const tiers = (card.tiers || [])
-    .map(
-      (tier) => `<li>
-        <span>${escapeHtml(tier.name || "會員")}</span>
-        <span>${escapeHtml(formatCount(tier.count))}</span>
-      </li>`
-    )
-    .join("");
-  const notes = [];
-  if (total && Number(card.unassignedMembers)) {
-    notes.push(`含未指定分店 ${formatCount(card.unassignedMembers)} 人`);
-  }
-  if (total && Number(card.unassignedNewMembers)) {
-    notes.push(`未指定分店新增 ${formatCount(card.unassignedNewMembers)} 人`);
-  }
-  const noteHtml = notes.length
-    ? `<p class="store-note">${escapeHtml(notes.join("，"))}</p>`
-    : "";
+function shareWidth(part, whole) {
+  const total = Number(whole) || 0;
+  if (total <= 0) return 0;
+  return Math.max(0, Math.min(100, (Number(part) || 0) / total * 100));
+}
 
-  return `<article class="store-card${total ? " is-total" : ""}">
-    <h3>${escapeHtml(card.name || "分店")}</h3>
-    <p class="label">累積營業額</p>
-    <p class="revenue">${escapeHtml(formatMoney(card.revenue))}</p>
-    <ul class="tier-list">
-      ${tiers}
-      <li class="tier-total">
-        <span>合計</span>
-        <span>${escapeHtml(formatCount(card.memberTotal))}</span>
-      </li>
-      <li class="tier-new">
-        <span>新增人數</span>
-        <span>${escapeHtml(formatCount(card.newMembers))}</span>
-      </li>
-    </ul>
-    ${noteHtml}
+function metricCard(label, value, sub, tone) {
+  return `<article class="metric-card">
+    <p class="metric-label">${escapeHtml(label)}</p>
+    <p class="metric-value metric-${tone}">${value}</p>
+    <p class="metric-sub">${escapeHtml(sub)}</p>
+  </article>`;
+}
+
+function storeCard(store) {
+  const peak = Math.max(...(store.tiers || []).map((tier) => Number(tier.count) || 0), 0);
+  const tiers = (store.tiers || [])
+    .map((tier) => {
+      const count = Number(tier.count) || 0;
+      const width = peak ? shareWidth(count, peak) : 0;
+      return `<div class="bar-line">
+        <span class="bar-name">${escapeHtml(tier.name || "會員")}</span>
+        <span class="bar-track"><span class="bar-fill" style="width:${width}%"></span></span>
+        <span class="bar-num">${escapeHtml(formatCount(count))}</span>
+      </div>`;
+    })
+    .join("");
+  return `<article class="metric-card store-card">
+    <p class="metric-label">${escapeHtml(store.name || "分店")}</p>
+    <div class="store-headline">
+      <div>
+        <p class="metric-value metric-pink">${escapeHtml(formatMoney(store.revenue))}</p>
+        <p class="metric-sub">期間營業額</p>
+      </div>
+      <div>
+        <p class="metric-value">${escapeHtml(formatCount(store.memberTotal))}</p>
+        <p class="metric-sub">會員</p>
+      </div>
+    </div>
+    <div class="bar-list">${tiers}</div>
   </article>`;
 }
 
 function renderDashboard(data) {
   report = data;
+  const total = data.total;
   const stores = data.stores || [];
-  if (!data.total && !stores.length) {
-    grid.innerHTML = '<p class="hint">沒有分店資料</p>';
+  if (!total && !stores.length) {
+    board.innerHTML = '<p class="hint">沒有分店資料</p>';
     return;
   }
-  grid.innerHTML = [
-    data.total ? cardHtml(data.total, { total: true }) : "",
-    ...stores.map((store) => cardHtml(store)),
-  ].join("");
+
+  const notes = [];
+  if (Number(total?.unassignedMembers)) {
+    notes.push(`含未指定分店 ${formatCount(total.unassignedMembers)} 人`);
+  }
+  if (Number(total?.unassignedNewMembers)) {
+    notes.push(`未指定分店新增 ${formatCount(total.unassignedNewMembers)} 人`);
+  }
+  if (Number(total?.unassignedTodayNewMembers)) {
+    notes.push(`未指定分店今日新增 ${formatCount(total.unassignedTodayNewMembers)} 人`);
+  }
+
+  board.innerHTML = `<section class="dash-section">
+      <h3>總統計</h3>
+      <div class="metric-grid">
+        ${metricCard("今日新增", escapeHtml(formatCount(total?.todayNewMembers)), "今天新註冊", "green")}
+        ${metricCard("總會員數", escapeHtml(formatCount(total?.memberTotal)), "目前全部會員", "blue")}
+        ${metricCard("本月營業額", escapeHtml(formatMoney(total?.revenue)), "所選月份", "pink")}
+      </div>
+      ${notes.length ? `<p class="store-note">${escapeHtml(notes.join("，"))}</p>` : ""}
+    </section>
+    <section class="dash-section">
+      <h3>分店細項</h3>
+      <div class="store-grid">${stores.map((store) => storeCard(store)).join("")}</div>
+    </section>`;
 }
 
 function csvCell(value) {
@@ -89,50 +121,41 @@ function exportReport() {
     return;
   }
   const tiers = report.total?.tiers || report.stores?.[0]?.tiers || [];
-  const headers = ["分店", "累積營業額", ...tiers.map((tier) => tier.name || "會員"), "合計", "新增人數"];
+  const headers = ["分店", "累積營業額", ...tiers.map((tier) => tier.name || "會員"), "合計", "新增人數", "今日新增客人"];
   const rows = [report.total, ...(report.stores || [])].filter(Boolean).map((card) => [
     card.name,
     Math.round(Number(card.revenue) || 0),
     ...(card.tiers || []).map((tier) => Number(tier.count) || 0),
     Number(card.memberTotal) || 0,
     Number(card.newMembers) || 0,
+    Number(card.todayNewMembers) || 0,
   ]);
   const csv = [headers, ...rows].map((row) => row.map(csvCell).join(",")).join("\n");
   const blob = new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8" });
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
-  link.download = `總覽-${report.from || ""}-${report.to || ""}.csv`;
+  link.download = `總覽-${(report.from || "").slice(0, 7)}.csv`;
   link.click();
   URL.revokeObjectURL(link.href);
 }
 
 async function loadDashboard() {
-  const from = fromInput.value;
-  const to = toInput.value;
-  if (!from || !to) return;
-  if (from > to) {
-    showToast("開始日期不能晚於結束日期", "error");
-    return;
-  }
-  const params = new URLSearchParams({ from, to });
+  const range = monthBounds(monthInput.value);
+  if (!range) return;
+  const params = new URLSearchParams(range);
   try {
     const data = await api(`/dashboard?${params}`);
     renderDashboard(data);
   } catch (error) {
-    grid.innerHTML = `<p class="hint">${escapeHtml(error.message || "讀取失敗")}</p>`;
+    board.innerHTML = `<p class="hint">${escapeHtml(error.message || "讀取失敗")}</p>`;
     showToast(error.message || "讀取失敗", "error");
   }
 }
 
 requireAuth().then((manager) => {
   if (!manager) return;
-  const today = todayTaipei();
-  fromInput.value = monthStart(today);
-  toInput.value = today;
-  fromInput.addEventListener("change", () => {
-    loadDashboard();
-  });
-  toInput.addEventListener("change", () => {
+  monthInput.value = todayTaipei().slice(0, 7);
+  monthInput.addEventListener("change", () => {
     loadDashboard();
   });
   document.getElementById("dashboard-export").addEventListener("click", () => {
