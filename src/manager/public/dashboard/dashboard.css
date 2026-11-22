@@ -50,9 +50,8 @@
 .metric-label {
   margin: 0;
   color: #8b95a7;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
-  letter-spacing: 0.08em;
 }
 
 .metric-value {
@@ -88,30 +87,31 @@
   font-size: 14px;
 }
 
-.metric-tall {
-  display: flex;
-  flex-direction: column;
-}
-
 .bar-list {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
   margin-top: 18px;
 }
 
 .bar-line {
   display: grid;
-  grid-template-columns: 72px 1fr auto;
+  grid-template-columns: 4.5em minmax(48px, 1fr) 2.5em;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
 }
 
 .store-headline {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
   margin-top: 14px;
+}
+
+.store-members {
+  text-align: right;
+  flex: none;
 }
 
 .store-card .metric-value {
@@ -149,28 +149,6 @@
   font-variant-numeric: tabular-nums;
   font-weight: 650;
   text-align: right;
-}
-
-.metric-foot {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: auto;
-  padding-top: 16px;
-  color: #8b95a7;
-  font-size: 14px;
-}
-
-.metric-foot strong {
-  color: #3aa0ff;
-  font-size: 28px;
-  font-weight: 650;
-}
-
-.store-note {
-  margin: 0;
-  color: var(--muted);
-  font-size: 12px;
 }
 
 @media (max-width: 1100px) {

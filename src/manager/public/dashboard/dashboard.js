@@ -50,7 +50,7 @@ function storeCard(store) {
   const tiers = (store.tiers || [])
     .map((tier) => {
       const count = Number(tier.count) || 0;
-      const width = peak ? shareWidth(count, peak) : 0;
+      const width = count > 0 ? Math.max(peak ? shareWidth(count, peak) : 0, 8) : 0;
       return `<div class="bar-line">
         <span class="bar-name">${escapeHtml(tier.name || "會員")}</span>
         <span class="bar-track"><span class="bar-fill" style="width:${width}%"></span></span>
@@ -63,9 +63,9 @@ function storeCard(store) {
     <div class="store-headline">
       <div>
         <p class="metric-value metric-pink">${escapeHtml(formatMoney(store.revenue))}</p>
-        <p class="metric-sub">期間營業額</p>
+        <p class="metric-sub">本月營業額</p>
       </div>
-      <div>
+      <div class="store-members">
         <p class="metric-value">${escapeHtml(formatCount(store.memberTotal))}</p>
         <p class="metric-sub">會員</p>
       </div>
@@ -83,17 +83,6 @@ function renderDashboard(data) {
     return;
   }
 
-  const notes = [];
-  if (Number(total?.unassignedMembers)) {
-    notes.push(`含未指定分店 ${formatCount(total.unassignedMembers)} 人`);
-  }
-  if (Number(total?.unassignedNewMembers)) {
-    notes.push(`未指定分店新增 ${formatCount(total.unassignedNewMembers)} 人`);
-  }
-  if (Number(total?.unassignedTodayNewMembers)) {
-    notes.push(`未指定分店今日新增 ${formatCount(total.unassignedTodayNewMembers)} 人`);
-  }
-
   board.innerHTML = `<section class="dash-section">
       <h3>總統計</h3>
       <div class="metric-grid">
@@ -101,7 +90,6 @@ function renderDashboard(data) {
         ${metricCard("總會員數", escapeHtml(formatCount(total?.memberTotal)), "目前全部會員", "blue")}
         ${metricCard("本月營業額", escapeHtml(formatMoney(total?.revenue)), "所選月份", "pink")}
       </div>
-      ${notes.length ? `<p class="store-note">${escapeHtml(notes.join("，"))}</p>` : ""}
     </section>
     <section class="dash-section">
       <h3>分店細項</h3>
