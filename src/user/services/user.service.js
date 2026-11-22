@@ -20,16 +20,14 @@ import {
 import { applyTagIds } from '../../services/tags.js';
 import { listUserCoupons, countAvailableCoupons } from '../../manager/services/coupon.service.js';
 import { issuePendingPromotions } from '../../manager/services/promotion.service.js';
-import { setUserSpecies } from '../../manager/services/species.service.js';
+import { listUserPets } from './pet.service.js';
 
 async function presentUser(user) {
-  await user.populate([
-    { path: 'tags' },
-    { path: 'interestedSpecies', populate: { path: 'parent' } },
-  ]);
+  await user.populate([{ path: 'tags' }]);
   const progress = await vipProgress(user);
   return {
     ...user.toSafeJSON(),
+    pets: await listUserPets(user._id),
     couponCount: await countAvailableCoupons(user._id),
     /** Near-year spend used for VIP thresholds. */
     yearSpend: progress.yearSpend,
@@ -277,13 +275,6 @@ export async function getCoupons(user) {
 
 export async function updateTags(user, { tagIds } = {}) {
   await applyTagIds(user, tagIds);
-  return {
-    user: await presentUser(user),
-  };
-}
-
-export async function updateSpecies(user, payload = {}) {
-  await setUserSpecies(user, payload);
   return {
     user: await presentUser(user),
   };

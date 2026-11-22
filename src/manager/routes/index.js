@@ -9,7 +9,6 @@ import * as tagController from "../controllers/tag.controller.js";
 import * as couponController from "../controllers/coupon.controller.js";
 import * as configController from "../controllers/config.controller.js";
 import * as promotionController from "../controllers/promotion.controller.js";
-import * as speciesController from "../controllers/species.controller.js";
 import * as messageController from "../controllers/message.controller.js";
 import * as dashboardController from "../controllers/dashboard.controller.js";
 import * as importedOrderController from "../controllers/imported-order.controller.js";
@@ -24,6 +23,7 @@ router.get("/dashboard", managerAuth, dashboardController.get);
 router.get("/branches", managerAuth, branchController.list);
 router.get("/imported-orders", managerAuth, importedOrderController.list);
 router.get("/imported-orders/:id", managerAuth, importedOrderController.get);
+router.post("/imported-orders/:id/delete", managerAuth, importedOrderController.remove);
 router.get("/users", managerAuth, memberController.list);
 router.get("/users/:id", managerAuth, memberController.get);
 router.post("/users/:id", managerAuth, memberController.update);
@@ -47,14 +47,6 @@ router.post("/coupons/:id/delete", managerAuth, couponController.remove);
 
 router.get("/config", managerAuth, configController.get);
 router.post("/config", managerAuth, configController.update);
-
-router.get("/species", managerAuth, speciesController.list);
-router.post("/species", managerAuth, speciesController.create);
-router.get("/species/reviews", managerAuth, speciesController.listReviews);
-router.post("/species/reviews/:id/approve", managerAuth, speciesController.approveReview);
-router.post("/species/reviews/:id/reject", managerAuth, speciesController.rejectReview);
-router.post("/species/:id/delete", managerAuth, speciesController.remove);
-router.post("/species/:id", managerAuth, speciesController.update);
 
 router.get("/promotions", managerAuth, promotionController.list);
 router.post("/promotions/:id", managerAuth, promotionController.update);

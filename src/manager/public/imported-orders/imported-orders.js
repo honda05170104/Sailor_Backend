@@ -16,7 +16,12 @@ const importModal = document.getElementById("import-modal");
 const importError = document.getElementById("import-error");
 const importBlockModal = document.getElementById("import-block-modal");
 const importBlockMessage = document.getElementById("import-block-message");
+const importDeleteModal = document.getElementById("import-delete-modal");
+const importDeleteMessage = document.getElementById("import-delete-message");
+const importDeleteBtn = document.getElementById("import-delete-btn");
+const importDeleteConfirm = document.getElementById("import-delete-confirm");
 let branches = [];
+let pendingDelete = null;
 
 function todayTaipei() {
   return new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Taipei" });
@@ -145,6 +150,7 @@ function selectedImportId() {
 function showList() {
   title.textContent = "匯入紀錄";
   backLink.classList.add("hidden");
+  importDeleteBtn.classList.add("hidden");
   listToolbar.classList.remove("hidden");
   listPanel.classList.remove("hidden");
   detailPanel.classList.add("hidden");
@@ -152,6 +158,7 @@ function showList() {
 
 function showDetail() {
   backLink.classList.remove("hidden");
+  importDeleteBtn.classList.remove("hidden");
   listToolbar.classList.add("hidden");
   listPanel.classList.add("hidden");
   detailPanel.classList.remove("hidden");
@@ -160,7 +167,7 @@ function showDetail() {
 function renderBatches(batches) {
   showList();
   if (!batches.length) {
-    rows.innerHTML = '<tr><td colspan="8" class="empty">這天沒有匯入紀錄</td></tr>';
+    rows.innerHTML = '<tr><td colspan="9" class="empty">這天沒有匯入紀錄</td></tr>';
     summary.textContent = "這天沒有匯入紀錄";
     return;
   }
@@ -177,6 +184,9 @@ function renderBatches(batches) {
         <td>${escapeHtml(batch.skippedDuplicate ?? 0)}</td>
         <td>${escapeHtml(batch.skippedVoided ?? 0)}</td>
         <td>${escapeHtml(formatDate(batch.importedAt || batch.createdAt))}</td>
+        <td class="import-delete">
+          <button class="ghost danger" type="button" data-delete-import="${escapeHtml(batch.id)}" data-delete-label="${escapeHtml(`${batch.orderDate || ""} ${storeLabel(batch.branch)}`.trim())}">刪除</button>
+        </td>
       </tr>`
     )
     .join("");
@@ -265,13 +275,13 @@ async function init() {
     fillBranchSelect(branches);
     await loadPage();
   } catch (error) {
-    rows.innerHTML = `<tr><td colspan="8" class="empty">${escapeHtml(error.message)}</td></tr>`;
+    rows.innerHTML = `<tr><td colspan="9" class="empty">${escapeHtml(error.message)}</td></tr>`;
     summary.textContent = error.message;
   }
 
   document.getElementById("import-search-btn").addEventListener("click", () => {
     closeDetail(true).catch((error) => {
-      rows.innerHTML = `<tr><td colspan="8" class="empty">${escapeHtml(error.message)}</td></tr>`;
+      rows.innerHTML = `<tr><td colspan="9" class="empty">${escapeHtml(error.message)}</td></tr>`;
       summary.textContent = error.message;
     });
   });
@@ -292,13 +302,59 @@ async function init() {
     closeDetail(true).catch(() => {});
   });
 
+  function openDeleteConfirm(id, label) {
+    pendingDelete = { id, label };
+    importDeleteMessage.textContent = `${label} 的匯入會刪掉，這次轉進去的交易也會一起刪掉，會員的消費和點數會重算。`;
+    importDeleteModal.classList.remove("hidden");
+  }
+
+  function closeDeleteConfirm() {
+    pendingDelete = null;
+    importDeleteConfirm.disabled = false;
+    importDeleteModal.classList.add("hidden");
+  }
+
   rows.addEventListener("click", (event) => {
+    const deleteBtn = event.target.closest("[data-delete-import]");
+    if (deleteBtn) {
+      event.stopPropagation();
+      openDeleteConfirm(deleteBtn.dataset.deleteImport, deleteBtn.dataset.deleteLabel || "這筆");
+      return;
+    }
     const row = event.target.closest("tr[data-id]");
     if (!row?.dataset.id) return;
     openDetail(row.dataset.id).catch((error) => {
-      rows.innerHTML = `<tr><td colspan="8" class="empty">${escapeHtml(error.message)}</td></tr>`;
+      rows.innerHTML = `<tr><td colspan="9" class="empty">${escapeHtml(error.message)}</td></tr>`;
       summary.textContent = error.message;
     });
+  });
+
+  importDeleteBtn.addEventListener("click", () => {
+    const id = selectedImportId();
+    if (!id) return;
+    openDeleteConfirm(id, title.textContent || "這筆");
+  });
+  document.getElementById("import-delete-cancel").addEventListener("click", closeDeleteConfirm);
+  bindModalDismiss(importDeleteModal, closeDeleteConfirm);
+  importDeleteConfirm.addEventListener("click", async () => {
+    const target = pendingDelete;
+    if (!target?.id) return;
+    importDeleteConfirm.disabled = true;
+    try {
+      await api(`/imported-orders/${target.id}/delete`, {
+        method: "POST",
+        toast: "已刪除匯入",
+      });
+      closeDeleteConfirm();
+      if (selectedImportId() === target.id) {
+        await closeDetail(true);
+      } else {
+        await loadBatches();
+      }
+    } catch (error) {
+      importDeleteConfirm.disabled = false;
+      showToast(error.message, "error");
+    }
   });
 
   backLink.addEventListener("click", (event) => {

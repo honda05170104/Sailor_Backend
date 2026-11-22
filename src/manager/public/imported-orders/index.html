@@ -27,13 +27,6 @@
           <a id="nav-coupons" href="/manager/coupons">優惠券</a>
           </div></div>
         </div>
-        <div class="nav-group" data-nav-key="物種">
-          <button class="nav-group-title" type="button" aria-expanded="true">物種</button>
-          <div class="nav-group-items"><div class="nav-group-items-inner">
-          <a id="nav-species" href="/manager/species">物種</a>
-          <a id="nav-species-reviews" href="/manager/species-reviews">送審</a>
-          </div></div>
-        </div>
         <div class="nav-group" data-nav-key="設定">
           <button class="nav-group-title" type="button" aria-expanded="true">設定</button>
           <div class="nav-group-items"><div class="nav-group-items-inner">
@@ -63,6 +56,7 @@
               </div>
               <button id="import-search-btn" type="button">查詢</button>
             </div>
+            <button class="ghost danger hidden" id="import-delete-btn" type="button">刪除這次匯入</button>
             <button id="import-open-btn" type="button">匯入</button>
           </div>
         </div>
@@ -79,11 +73,12 @@
                 <th>重複</th>
                 <th>作廢</th>
                 <th>匯入時間</th>
+                <th></th>
               </tr>
             </thead>
             <tbody id="import-rows">
               <tr>
-                <td colspan="8" class="empty">請選擇分店與交易日後查詢</td>
+                <td colspan="9" class="empty">請選擇分店與交易日後查詢</td>
               </tr>
             </tbody>
           </table>
@@ -133,6 +128,17 @@
           <button type="submit">匯入</button>
         </div>
       </form>
+    </div>
+
+    <div id="import-delete-modal" class="modal-backdrop hidden">
+      <div class="modal" role="alertdialog" aria-labelledby="import-delete-title">
+        <h3 id="import-delete-title">刪除匯入</h3>
+        <p id="import-delete-message"></p>
+        <div class="modal-actions">
+          <button class="ghost" id="import-delete-cancel" type="button">取消</button>
+          <button class="danger" id="import-delete-confirm" type="button">刪除</button>
+        </div>
+      </div>
     </div>
 
     <div id="import-block-modal" class="modal-backdrop hidden">

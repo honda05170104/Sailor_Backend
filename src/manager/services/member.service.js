@@ -1,12 +1,12 @@
 import User, { GENDERS } from "../../models/User.js";
 import Transaction from "../../models/Transaction.js";
-import SpeciesReview from "../../models/SpeciesReview.js";
 import AppError from "../../utils/AppError.js";
 import { ErrorCode } from "../../constants/codes.js";
 import mongoose from "mongoose";
 import { applyTagIds } from "../../services/tags.js";
 import { normalizeMobile } from "../../services/orderImport.js";
 import { listUserCoupons } from "./coupon.service.js";
+import { listUserPets } from "../../user/services/pet.service.js";
 import { requireStore, defaultStore } from "../../data/stores.js";
 import { requireVip, isBaseVip, getVipById, getVipBySlug } from "../../data/vips.js";
 import {
@@ -20,9 +20,7 @@ import {
 } from "../../services/transactions.js";
 
 function populateUser(query) {
-  return query
-    .populate("tags")
-    .populate({ path: "interestedSpecies", populate: { path: "parent" } });
+  return query.populate("tags");
 }
 
 function escapeRegex(value) {
@@ -142,20 +140,11 @@ export async function getMember(id) {
     orderedAt: -1,
     createdAt: -1,
   });
-  const speciesReviews = await SpeciesReview.find({
-    user: user._id,
-    status: "pending",
-  }).sort({ createdAt: -1 });
-
   return {
     user: user.toSafeJSON(),
     transactions: transactions.map((doc) => doc.toSafeJSON()),
     coupons: await listUserCoupons(user._id),
-    speciesReviews: speciesReviews.map((review) => ({
-      id: review._id,
-      name: review.name,
-      createdAt: review.createdAt,
-    })),
+    pets: await listUserPets(user._id),
   };
 }
 

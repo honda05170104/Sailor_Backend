@@ -210,32 +210,47 @@
   margin-top: 6px;
 }
 
-.member-species-title {
+.member-pets-title {
   margin: 0 0 12px;
   font-size: 16px;
 }
 
-.member-species {
+.pet-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 12px;
 }
 
-.member-species-group {
+.pet-card {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  align-items: baseline;
+  gap: 12px;
+  align-items: center;
 }
 
-.member-species-group span {
-  color: var(--muted);
-  font-size: 13px;
+.pet-photo {
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 12px;
+  background: #f3f3f3;
+  flex: none;
 }
 
-.member-species-group strong {
+.pet-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pet-meta strong {
   font-size: 15px;
   font-weight: 600;
+}
+
+.pet-meta span {
+  color: var(--muted);
+  font-size: 13px;
 }
 
 .coupon-panel {

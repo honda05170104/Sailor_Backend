@@ -234,43 +234,30 @@ function renderMemberCoupons(coupons) {
     .join("");
 }
 
-function renderMemberSpecies(user, reviews) {
-  const box = document.getElementById("member-species");
-  const selected = Array.isArray(user.interestedSpecies) ? user.interestedSpecies : [];
-  const pending = Array.isArray(reviews) ? reviews : [];
-  const groups = new Map();
-
-  for (const item of selected) {
-    const parent = item?.parentName || "未分類";
-    const list = groups.get(parent) || [];
-    if (item?.name) list.push(item.name);
-    groups.set(parent, list);
-  }
-
-  const catalog = [...groups.entries()]
-    .filter(([, names]) => names.length)
-    .map(
-      ([parent, names]) =>
-        `<div class="member-species-group"><span>${escapeHtml(parent)}</span><strong>${names
-          .map((name) => escapeHtml(name))
-          .join("、")}</strong></div>`
-    )
-    .join("");
-  const pendingHtml = pending.length
-    ? `<div class="member-species-group"><span>送審中</span><strong>${pending
-        .map((review) => escapeHtml(review.name))
-        .join("、")}</strong></div>`
-    : "";
-
-  if (!catalog && !pendingHtml) {
-    box.innerHTML = `<p class="muted">${user.speciesFormFilled ? "沒有選擇" : "尚未填寫"}</p>`;
+function renderMemberPets(pets) {
+  const box = document.getElementById("member-pets");
+  const list = Array.isArray(pets) ? pets : [];
+  if (!list.length) {
+    box.innerHTML = '<p class="muted">尚未填寫</p>';
     return;
   }
 
-  box.innerHTML = `<div class="member-species">${catalog}${pendingHtml}</div>`;
+  box.innerHTML = `<div class="pet-list">${list
+    .map(
+      (pet) => `<article class="pet-card">
+        <img class="pet-photo" src="${escapeHtml(pet.photoUrl)}" alt="" />
+        <div class="pet-meta">
+          <strong>${escapeHtml(pet.name || "未命名")}</strong>
+          <span>${escapeHtml(pet.species || [pet.animal, pet.kind].filter(Boolean).join(" · ") || "—")}</span>
+          <span>${escapeHtml(pet.birthday || "—")}</span>
+          <span>${pet.isPublic ? "公開" : "不公開"}</span>
+        </div>
+      </article>`
+    )
+    .join("")}</div>`;
 }
 
-function renderMemberDetail(user, transactions, coupons, speciesReviews) {
+function renderMemberDetail(user, transactions, coupons, pets) {
   currentMember = user;
   document.getElementById("member-name").textContent = user.displayName || "會員詳情";
   document.getElementById("member-mobile").textContent = user.mobile || "—";
@@ -284,7 +271,7 @@ function renderMemberDetail(user, transactions, coupons, speciesReviews) {
   document.getElementById("member-spend").textContent = user.totalSpend ?? 0;
 
   renderMemberCoupons(coupons || []);
-  renderMemberSpecies(user, speciesReviews);
+  renderMemberPets(pets);
 
   const avatarEl = document.getElementById("member-avatar");
   if (user.avatarUrl) {
@@ -359,7 +346,7 @@ async function loadMemberDetail(id) {
       data.user,
       data.transactions || [],
       data.coupons || [],
-      data.speciesReviews || []
+      data.pets || []
     );
     try {
       await fillAccountForm(data.user);
