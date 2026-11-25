@@ -8,6 +8,9 @@ const REGION = process.env.AWS_REGION || 'ap-northeast-1';
 const BUCKET = process.env.S3_BUCKET || 'sailor-images';
 const CLOUDFRONT_DOMAIN =
   process.env.CLOUDFRONT_DOMAIN || 'd3308oqn2orcoj.cloudfront.net';
+const PET_BUCKET = process.env.PET_S3_BUCKET || 'sailor-pet-photos-973198934864';
+const PET_CLOUDFRONT_DOMAIN =
+  process.env.PET_CLOUDFRONT_DOMAIN || 'd3facpmrwdgk51.cloudfront.net';
 
 const ALLOWED_TYPES = new Map([
   ['image/jpeg', '.jpg'],
@@ -19,11 +22,14 @@ const ALLOWED_TYPES = new Map([
 
 const s3 = new S3Client({ region: REGION });
 
-function publicUrlForKey(key) {
-  return `https://${CLOUDFRONT_DOMAIN}/${key}`;
+function publicUrlForKey(key, domain) {
+  return `https://${domain}/${key}`;
 }
 
-export async function uploadImageBuffer(buffer, { contentType, folder = 'images' } = {}) {
+export async function uploadImageBuffer(
+  buffer,
+  { contentType, folder = 'images', bucket = BUCKET, domain = CLOUDFRONT_DOMAIN } = {}
+) {
   if (!buffer?.length) {
     throw new AppError(
       { field: 'image', message: '請選擇圖片' },
@@ -46,7 +52,7 @@ export async function uploadImageBuffer(buffer, { contentType, folder = 'images'
 
   await s3.send(
     new PutObjectCommand({
-      Bucket: BUCKET,
+      Bucket: bucket,
       Key: key,
       Body: buffer,
       ContentType: contentType,
@@ -56,6 +62,15 @@ export async function uploadImageBuffer(buffer, { contentType, folder = 'images'
 
   return {
     key,
-    url: publicUrlForKey(key),
+    url: publicUrlForKey(key, domain),
   };
+}
+
+export function uploadPetImageBuffer(buffer, contentType) {
+  return uploadImageBuffer(buffer, {
+    contentType,
+    folder: 'pets',
+    bucket: PET_BUCKET,
+    domain: PET_CLOUDFRONT_DOMAIN,
+  });
 }

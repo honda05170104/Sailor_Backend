@@ -11,3 +11,8 @@ export const get = asyncHandler(async (req, res) => {
   const data = await importedOrderService.getOrderImport(req.params.id);
   return success(res, data);
 });
+
+export const remove = asyncHandler(async (req, res) => {
+  const data = await importedOrderService.removeOrderImport(req.params.id);
+  return success(res, data);
+});

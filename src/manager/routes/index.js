@@ -14,7 +14,6 @@ import * as tagController from "../controllers/tag.controller.js";
 import * as couponController from "../controllers/coupon.controller.js";
 import * as configController from "../controllers/config.controller.js";
 import * as promotionController from "../controllers/promotion.controller.js";
-import * as speciesController from "../controllers/species.controller.js";
 import * as messageController from "../controllers/message.controller.js";
 import * as dashboardController from "../controllers/dashboard.controller.js";
 import * as importedOrderController from "../controllers/imported-order.controller.js";
@@ -89,6 +88,11 @@ router.get(
   managerAuth("canViewImportedOrders"),
   importedOrderController.get
 );
+router.post(
+  "/imported-orders/:id/delete",
+  managerAuth("canImportOrders"),
+  importedOrderController.remove
+);
 router.get("/users", managerAuth("canManageMembers"), memberController.list);
 router.get("/users/:id", managerAuth("canManageMembers"), memberController.get);
 router.post("/users/:id", managerAuth("canManageMembers"), memberController.update);
@@ -129,34 +133,6 @@ router.post(
 
 router.get("/config", managerAuth("canEditSettings"), configController.get);
 router.post("/config", managerAuth("canEditSettings"), configController.update);
-
-router.get("/species", managerAuth("canManageSpecies"), speciesController.list);
-router.post("/species", managerAuth("canManageSpecies"), speciesController.create);
-router.get(
-  "/species/reviews",
-  managerAuth("canReviewSpecies"),
-  speciesController.listReviews
-);
-router.post(
-  "/species/reviews/:id/approve",
-  managerAuth("canReviewSpecies"),
-  speciesController.approveReview
-);
-router.post(
-  "/species/reviews/:id/reject",
-  managerAuth("canReviewSpecies"),
-  speciesController.rejectReview
-);
-router.post(
-  "/species/:id/delete",
-  managerAuth("canManageSpecies"),
-  speciesController.remove
-);
-router.post(
-  "/species/:id",
-  managerAuth("canManageSpecies"),
-  speciesController.update
-);
 
 router.get(
   "/promotions",

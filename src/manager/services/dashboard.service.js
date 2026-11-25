@@ -74,6 +74,11 @@ export async function getDashboard({ from, to } = {}) {
   const timeZone = times.timezone || "Asia/Taipei";
   const today = zonedParts(new Date(), timeZone);
   const range = resolveRange(timeZone, from, to);
+  const tomorrow = addDays(today, 1);
+  const todayRange = {
+    fromAt: zonedInstant(timeZone, today.year, today.month, today.day),
+    toAt: zonedInstant(timeZone, tomorrow.year, tomorrow.month, tomorrow.day),
+  };
   const vips = listVips();
   const stores = listStores();
   const baseVip = vips.find((vip) => isBaseVip(vip)) || vips[0];
@@ -83,7 +88,7 @@ export async function getDashboard({ from, to } = {}) {
     orderDate: { $gte: range.from, $lte: range.to },
   }).select("_id");
 
-  const [memberRows, newMemberRows, importedOrders] = await Promise.all([
+  const [memberRows, newMemberRows, todayMemberRows, importedOrders] = await Promise.all([
     User.aggregate([
       {
         $group: {
@@ -94,6 +99,10 @@ export async function getDashboard({ from, to } = {}) {
     ]),
     User.aggregate([
       { $match: { createdAt: { $gte: range.fromAt, $lt: range.toAt } } },
+      { $group: { _id: "$registeredStore", count: { $sum: 1 } } },
+    ]),
+    User.aggregate([
+      { $match: { createdAt: { $gte: todayRange.fromAt, $lt: todayRange.toAt } } },
       { $group: { _id: "$registeredStore", count: { $sum: 1 } } },
     ]),
     ImportedOrder.aggregate([
@@ -117,6 +126,9 @@ export async function getDashboard({ from, to } = {}) {
   const newMembersByStore = new Map(
     newMemberRows.map((row) => [row._id ?? null, Number(row.count) || 0])
   );
+  const todayMembersByStore = new Map(
+    todayMemberRows.map((row) => [row._id ?? null, Number(row.count) || 0])
+  );
 
   const storeCards = stores.map((store) => ({
     id: store.id,
@@ -124,6 +136,7 @@ export async function getDashboard({ from, to } = {}) {
     name: storeShortName(store),
     revenue: salesByBranch.get(String(store.id)) || 0,
     newMembers: newMembersByStore.get(store.storeId) || 0,
+    todayNewMembers: todayMembersByStore.get(store.storeId) || 0,
     tiers: emptyTiers(vips),
   }));
   const cardByStoreId = new Map(storeCards.map((card) => [card.storeId, card]));
@@ -131,6 +144,8 @@ export async function getDashboard({ from, to } = {}) {
   let unassignedMembers = 0;
   let newMembers = 0;
   let unassignedNewMembers = 0;
+  let todayNewMembers = 0;
+  let unassignedTodayNewMembers = 0;
 
   for (const row of memberRows) {
     const count = Number(row.count) || 0;
@@ -148,6 +163,11 @@ export async function getDashboard({ from, to } = {}) {
     if (!cardByStoreId.has(storeId)) unassignedNewMembers += count;
   }
 
+  for (const [storeId, count] of todayMembersByStore) {
+    todayNewMembers += count;
+    if (!cardByStoreId.has(storeId)) unassignedTodayNewMembers += count;
+  }
+
   let totalRevenue = 0;
   for (const amount of salesByBranch.values()) totalRevenue += amount;
 
@@ -162,8 +182,10 @@ export async function getDashboard({ from, to } = {}) {
       tiers: totalTiers,
       memberTotal: memberTotal(totalTiers),
       newMembers,
+      todayNewMembers,
       unassignedMembers,
       unassignedNewMembers,
+      unassignedTodayNewMembers,
     },
     stores: storeCards.map((card) => ({
       id: card.id,
@@ -173,6 +195,7 @@ export async function getDashboard({ from, to } = {}) {
       tiers: card.tiers,
       memberTotal: memberTotal(card.tiers),
       newMembers: card.newMembers,
+      todayNewMembers: card.todayNewMembers,
     })),
   };
 }
