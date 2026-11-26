@@ -2,6 +2,10 @@
 export const PosItem = Object.freeze({
   /** Welcome coupon used in store: record the join coupon as used. */
   JOIN_GIFT: '新客入會禮',
+  /** Gold upgrade coupon used in store: record the gold upgrade coupon as used. */
+  GOLD_UPGRADE_GIFT: '會員金卡升等禮',
+  /** Black upgrade coupon used in store: record the black upgrade coupon as used. */
+  BLACK_UPGRADE_GIFT: '會員黑卡升等禮',
   /** Legacy member converted in store: upgrade to black. */
   LEGACY_TO_BLACK: '舊會員轉黑卡',
   /** Points used or added in store: line subtotal adjusts stored points. */

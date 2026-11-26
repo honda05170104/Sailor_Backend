@@ -288,6 +288,117 @@ export function orderHasPosLegacyRebate(order) {
   return orderHasPosItem(order, PosItem.LEGACY_TO_BLACK);
 }
 
+export function orderHasPosGoldUpgradeGift(order) {
+  return orderHasPosItem(order, PosItem.GOLD_UPGRADE_GIFT);
+}
+
+export function orderHasPosBlackUpgradeGift(order) {
+  return orderHasPosItem(order, PosItem.BLACK_UPGRADE_GIFT);
+}
+
+/**
+ * Transaction contains 會員金卡升等禮 / 會員黑卡升等禮:
+ * mark the matching upgrade coupon as used (or issue one already used).
+ * Once per member per tier.
+ */
+export async function redeemPosUpgradeGift(
+  user,
+  slug,
+  { usedAt = new Date() } = {}
+) {
+  if (!user?._id) return null;
+  const tier = String(slug || '')
+    .trim()
+    .toLowerCase();
+  if (tier !== 'gold' && tier !== 'black') return null;
+
+  const vip = getVipBySlug(tier);
+  const vipId = String(vip?.id || '');
+  if (!vipId) return null;
+
+  const promotion = await Promotion.findOne({
+    key: `upgrade-${tier}`,
+    type: 'upgrade',
+  }).populate('coupon');
+  if (!promotion?._id || !promotion.coupon) return null;
+
+  const coupon =
+    typeof promotion.coupon.toSafeJSON === 'function'
+      ? promotion.coupon
+      : await Coupon.findById(promotion.coupon);
+  if (!coupon || coupon.enabled === false) return null;
+  const giftCoupon = couponForGift(promotion, coupon);
+
+  const claimKey = `upgrade:${vipId}`;
+  let claim = await PromotionClaim.findOne({ user: user._id, claimKey });
+  if (!claim) {
+    try {
+      claim = await PromotionClaim.create({
+        user: user._id,
+        promotion: promotion._id,
+        claimKey,
+      });
+    } catch (error) {
+      if (error?.code !== 11000) throw error;
+      claim = await PromotionClaim.findOne({ user: user._id, claimKey });
+    }
+  }
+  if (!claim) return null;
+
+  if (claim.userCoupon) {
+    const issued = await UserCoupon.findById(claim.userCoupon);
+    if (!issued) return { action: 'already', coupon: null, slug: tier };
+    if (issued.status !== 'used') {
+      issued.status = 'used';
+      issued.usedAt = usedAt;
+      await issued.save();
+      return { action: 'redeemed', coupon: issued, slug: tier };
+    }
+    return { action: 'already', coupon: issued, slug: tier };
+  }
+
+  let issued = await UserCoupon.findOne({
+    user: user._id,
+    coupon: coupon._id,
+  }).sort({ issuedAt: 1, createdAt: 1 });
+
+  let action = 'already';
+  if (!issued) {
+    issued = await UserCoupon.create({
+      user: user._id,
+      ...snapshotCoupon(giftCoupon),
+      status: 'used',
+      source: 'promotion',
+      promotion: promotion._id,
+      promotionName: promotion.name || '',
+      issuedAt: usedAt,
+      usedAt,
+      expiresAt: resolveCouponExpiresAt(giftCoupon, usedAt),
+    });
+    action = 'issued';
+  } else if (issued.status !== 'used') {
+    issued.status = 'used';
+    issued.usedAt = usedAt;
+    await issued.save();
+    action = 'redeemed';
+  }
+
+  await PromotionClaim.updateOne(
+    { _id: claim._id },
+    { $set: { userCoupon: issued._id } }
+  );
+
+  return { action, coupon: issued, slug: tier };
+}
+
+export async function redeemPosGoldUpgradeGift(user, opts) {
+  return redeemPosUpgradeGift(user, 'gold', opts);
+}
+
+export async function redeemPosBlackUpgradeGift(user, opts) {
+  return redeemPosUpgradeGift(user, 'black', opts);
+}
+
 const LEGACY_REBATE_MEMBERSHIP_MS = 365 * 24 * 60 * 60 * 1000;
 
 /**
@@ -345,6 +456,12 @@ export async function redeemPosOrderGifts(user, order, usedAt = new Date()) {
   if (orderHasPosJoinGift(order)) {
     await redeemPosJoinGift(user, { usedAt });
   }
+  if (orderHasPosGoldUpgradeGift(order)) {
+    await redeemPosGoldUpgradeGift(user, { usedAt });
+  }
+  if (orderHasPosBlackUpgradeGift(order)) {
+    await redeemPosBlackUpgradeGift(user, { usedAt });
+  }
   if (orderHasPosLegacyRebate(order)) {
     await redeemPosLegacyRebate(user, { usedAt });
   }
@@ -384,6 +501,16 @@ async function backfillPosItem(itemName, redeem) {
 /** One welcome-coupon redemption per member who already has the POS line. */
 export async function backfillPosJoinGifts() {
   return backfillPosItem(PosItem.JOIN_GIFT, redeemPosJoinGift);
+}
+
+/** One gold-upgrade-coupon redemption per member who already has the POS line. */
+export async function backfillPosGoldUpgradeGifts() {
+  return backfillPosItem(PosItem.GOLD_UPGRADE_GIFT, redeemPosGoldUpgradeGift);
+}
+
+/** One black-upgrade-coupon redemption per member who already has the POS line. */
+export async function backfillPosBlackUpgradeGifts() {
+  return backfillPosItem(PosItem.BLACK_UPGRADE_GIFT, redeemPosBlackUpgradeGift);
 }
 
 /** One legacy-rebate redemption per member who already has the POS line. */
