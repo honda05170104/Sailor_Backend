@@ -399,6 +399,137 @@ export async function redeemPosBlackUpgradeGift(user, opts) {
   return redeemPosUpgradeGift(user, 'black', opts);
 }
 
+export function orderHasPosGoldBirthdayGift(order) {
+  return orderHasPosItem(order, PosItem.GOLD_BIRTHDAY_GIFT);
+}
+
+export function orderHasPosBlackBirthdayGift(order) {
+  return orderHasPosItem(order, PosItem.BLACK_BIRTHDAY_GIFT);
+}
+
+/**
+ * Transaction contains 會員金卡生日禮 / 會員黑卡生日禮:
+ * mark the matching birthday coupon as used (or issue one already used).
+ * Once per member per tier per calendar year (Asia/Taipei).
+ */
+export async function redeemPosBirthdayGift(
+  user,
+  slug,
+  { usedAt = new Date() } = {}
+) {
+  if (!user?._id) return null;
+  const tier = String(slug || '')
+    .trim()
+    .toLowerCase();
+  if (tier !== 'gold' && tier !== 'black') return null;
+
+  const year = taiwanNowParts(usedAt).year;
+  if (!year) return null;
+
+  const promotion = await Promotion.findOne({
+    key: `birthday-${tier}`,
+    type: 'birthday',
+  }).populate('coupon');
+  if (!promotion?._id || !promotion.coupon) return null;
+
+  const coupon =
+    typeof promotion.coupon.toSafeJSON === 'function'
+      ? promotion.coupon
+      : await Coupon.findById(promotion.coupon);
+  if (!coupon || coupon.enabled === false) return null;
+  const giftCoupon = couponForGift(promotion, coupon);
+
+  const claimKey = `birthday:${tier}:${year}`;
+  let claim = await PromotionClaim.findOne({ user: user._id, claimKey });
+  if (!claim) {
+    try {
+      claim = await PromotionClaim.create({
+        user: user._id,
+        promotion: promotion._id,
+        claimKey,
+      });
+    } catch (error) {
+      if (error?.code !== 11000) throw error;
+      claim = await PromotionClaim.findOne({ user: user._id, claimKey });
+    }
+  }
+  if (!claim) return null;
+
+  if (claim.userCoupon) {
+    const issued = await UserCoupon.findById(claim.userCoupon);
+    if (!issued) return { action: 'already', coupon: null, slug: tier };
+    if (issued.status !== 'used') {
+      issued.status = 'used';
+      issued.usedAt = usedAt;
+      await issued.save();
+      return { action: 'redeemed', coupon: issued, slug: tier };
+    }
+    return { action: 'already', coupon: issued, slug: tier };
+  }
+
+  const namePattern =
+    tier === 'gold' ? /金卡生日禮/ : /黑卡生日禮/;
+  let issued = await UserCoupon.findOne({
+    user: user._id,
+    status: { $ne: 'used' },
+    $or: [
+      { coupon: coupon._id },
+      { name: namePattern },
+      { promotionName: namePattern },
+    ],
+  }).sort({ issuedAt: 1, createdAt: 1 });
+
+  if (!issued) {
+    issued = await UserCoupon.findOne({
+      user: user._id,
+      $or: [
+        { coupon: coupon._id },
+        { name: namePattern },
+        { promotionName: namePattern },
+      ],
+    }).sort({ issuedAt: 1, createdAt: 1 });
+  }
+
+  let action = 'already';
+  if (!issued) {
+    issued = await UserCoupon.create({
+      user: user._id,
+      ...snapshotCoupon(giftCoupon),
+      status: 'used',
+      source: 'promotion',
+      promotion: promotion._id,
+      promotionName: promotion.name || '',
+      issuedAt: usedAt,
+      usedAt,
+      expiresAt: resolveCouponExpiresAt(giftCoupon, usedAt),
+    });
+    action = 'issued';
+  } else if (issued.status !== 'used') {
+    issued.status = 'used';
+    issued.usedAt = usedAt;
+    if (!issued.promotion) issued.promotion = promotion._id;
+    if (!issued.promotionName) issued.promotionName = promotion.name || '';
+    if (!issued.coupon) issued.coupon = coupon._id;
+    await issued.save();
+    action = 'redeemed';
+  }
+
+  await PromotionClaim.updateOne(
+    { _id: claim._id },
+    { $set: { userCoupon: issued._id } }
+  );
+
+  return { action, coupon: issued, slug: tier };
+}
+
+export async function redeemPosGoldBirthdayGift(user, opts) {
+  return redeemPosBirthdayGift(user, 'gold', opts);
+}
+
+export async function redeemPosBlackBirthdayGift(user, opts) {
+  return redeemPosBirthdayGift(user, 'black', opts);
+}
+
 const LEGACY_REBATE_MEMBERSHIP_MS = 365 * 24 * 60 * 60 * 1000;
 
 /**
@@ -462,6 +593,12 @@ export async function redeemPosOrderGifts(user, order, usedAt = new Date()) {
   if (orderHasPosBlackUpgradeGift(order)) {
     await redeemPosBlackUpgradeGift(user, { usedAt });
   }
+  if (orderHasPosGoldBirthdayGift(order)) {
+    await redeemPosGoldBirthdayGift(user, { usedAt });
+  }
+  if (orderHasPosBlackBirthdayGift(order)) {
+    await redeemPosBlackBirthdayGift(user, { usedAt });
+  }
   if (orderHasPosLegacyRebate(order)) {
     await redeemPosLegacyRebate(user, { usedAt });
   }
@@ -511,6 +648,16 @@ export async function backfillPosGoldUpgradeGifts() {
 /** One black-upgrade-coupon redemption per member who already has the POS line. */
 export async function backfillPosBlackUpgradeGifts() {
   return backfillPosItem(PosItem.BLACK_UPGRADE_GIFT, redeemPosBlackUpgradeGift);
+}
+
+/** One gold-birthday-coupon redemption per member who already has the POS line. */
+export async function backfillPosGoldBirthdayGifts() {
+  return backfillPosItem(PosItem.GOLD_BIRTHDAY_GIFT, redeemPosGoldBirthdayGift);
+}
+
+/** One black-birthday-coupon redemption per member who already has the POS line. */
+export async function backfillPosBlackBirthdayGifts() {
+  return backfillPosItem(PosItem.BLACK_BIRTHDAY_GIFT, redeemPosBlackBirthdayGift);
 }
 
 /** One legacy-rebate redemption per member who already has the POS line. */
