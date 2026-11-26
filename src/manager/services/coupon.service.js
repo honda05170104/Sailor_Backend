@@ -106,7 +106,7 @@ export async function countAvailableCoupons(userId) {
   return UserCoupon.countDocuments({ user: userId, status: 'available' });
 }
 
-export async function issueCoupon(userId, { couponId, expiresAt } = {}) {
+export async function issueCoupon(userId, { couponId, expiresAt, employeeCode, storeId } = {}) {
   if (!mongoose.isValidObjectId(userId)) {
     throw new AppError('User not found', ErrorCode.NOT_FOUND);
   }
@@ -155,6 +155,8 @@ export async function issueCoupon(userId, { couponId, expiresAt } = {}) {
     source: 'manual',
     issuedAt,
     expiresAt: expiry,
+    issuedByCode: String(employeeCode || '').trim(),
+    issuedStoreId: storeId ?? null,
   });
 
   // 如果會員有綁 LINE，發送優惠券通知
@@ -172,7 +174,7 @@ export async function issueCoupon(userId, { couponId, expiresAt } = {}) {
   };
 }
 
-export async function useUserCoupon(id) {
+export async function useUserCoupon(id, { employeeCode, storeId } = {}) {
   if (!mongoose.isValidObjectId(id)) {
     throw new AppError('Coupon not found', ErrorCode.NOT_FOUND);
   }
@@ -194,6 +196,8 @@ export async function useUserCoupon(id) {
 
   issued.status = 'used';
   issued.usedAt = new Date();
+  issued.usedByCode = String(employeeCode || '').trim();
+  issued.usedStoreId = storeId ?? null;
   await issued.save();
 
   return {

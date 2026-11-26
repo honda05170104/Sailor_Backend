@@ -20,6 +20,8 @@ const orderImportSchema = new mongoose.Schema(
     skippedNoMobile: { type: Number, default: 0, min: 0 },
     skippedDuplicate: { type: Number, default: 0, min: 0 },
     skippedVoided: { type: Number, default: 0, min: 0 },
+    /** Employee code punched in on the store POS that uploaded this file. */
+    employeeCode: { type: String, trim: true, default: '' },
   },
   { timestamps: true, versionKey: false }
 );
@@ -38,6 +40,7 @@ orderImportSchema.methods.toSafeJSON = function toSafeJSON() {
     skippedNoMobile: this.skippedNoMobile || 0,
     skippedDuplicate: this.skippedDuplicate || 0,
     skippedVoided: this.skippedVoided || 0,
+    employeeCode: this.employeeCode || '',
     importedAt: this.createdAt,
     createdAt: this.createdAt,
     updatedAt: this.updatedAt,

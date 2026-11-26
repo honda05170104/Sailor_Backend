@@ -3,8 +3,11 @@ import { getStoreById } from '../data/stores.js';
 import {
   TRANSACTION_ORDER_STATUSES,
   DEFAULT_TRANSACTION_ORDER_STATUS,
+  INVOICE_TYPE_VALUES,
   normalizeOrderStatus,
   orderStatusLabel,
+  paymentMethodLabel,
+  invoiceTypeLabel,
 } from '../services/transactions.js';
 
 const transactionItemSchema = new mongoose.Schema(
@@ -55,8 +58,17 @@ const transactionSchema = new mongoose.Schema(
     paymentStatus: { type: String, trim: true, default: '' },
     shippingStatus: { type: String, trim: true, default: '' },
     tags: { type: String, trim: true, default: '' },
+    /** New checkout uses cash/transfer/card/linepay. Imports keep free text. */
     paymentMethod: { type: String, trim: true, default: '' },
     totalAmount: { type: Number, default: 0 },
+    /** carrier = 載具, paper = 紙本發票. Empty on older imported rows. */
+    invoiceType: {
+      type: String,
+      trim: true,
+      default: '',
+      enum: [...INVOICE_TYPE_VALUES, ''],
+    },
+    /** Carrier barcode or paper invoice number. */
     invoice: { type: String, trim: true, default: '' },
     staff: { type: String, trim: true, default: '' },
     note: { type: String, trim: true, default: '' },
@@ -103,7 +115,11 @@ transactionSchema.methods.toSafeJSON = function toSafeJSON() {
     shippingStatus: this.shippingStatus,
     tags: this.tags,
     paymentMethod: this.paymentMethod,
+    paymentMethodLabel:
+      paymentMethodLabel(this.paymentMethod) || this.paymentMethod || '',
     totalAmount: this.totalAmount,
+    invoiceType: this.invoiceType || '',
+    invoiceTypeLabel: invoiceTypeLabel(this.invoiceType) || '',
     invoice: this.invoice,
     staff: this.staff,
     note: this.note,

@@ -8,6 +8,62 @@ export const TRANSACTION_ORDER_STATUS_LABELS = {
 
 export const DEFAULT_TRANSACTION_ORDER_STATUS = 'completed';
 
+/** Checkout payment methods for new POS orders. */
+export const PAYMENT_METHODS = Object.freeze([
+  { value: 'cash', label: '現金' },
+  { value: 'transfer', label: '匯款' },
+  { value: 'card', label: '刷卡' },
+  { value: 'linepay', label: 'Line Pay' },
+]);
+
+export const PAYMENT_METHOD_VALUES = Object.freeze(
+  PAYMENT_METHODS.map((item) => item.value)
+);
+
+export const PAYMENT_METHOD_LABELS = Object.freeze(
+  Object.fromEntries(PAYMENT_METHODS.map((item) => [item.value, item.label]))
+);
+
+/** Invoice delivery for new POS orders. */
+export const INVOICE_TYPES = Object.freeze([
+  { value: 'carrier', label: '載具' },
+  { value: 'paper', label: '紙本發票' },
+]);
+
+export const INVOICE_TYPE_VALUES = Object.freeze(
+  INVOICE_TYPES.map((item) => item.value)
+);
+
+export const INVOICE_TYPE_LABELS = Object.freeze(
+  Object.fromEntries(INVOICE_TYPES.map((item) => [item.value, item.label]))
+);
+
+export function paymentMethodLabel(value) {
+  const key = String(value || '').trim();
+  return PAYMENT_METHOD_LABELS[key] || key || '';
+}
+
+export function invoiceTypeLabel(value) {
+  const key = String(value || '').trim();
+  return INVOICE_TYPE_LABELS[key] || key || '';
+}
+
+export function normalizePaymentMethod(value) {
+  const key = String(value || '').trim().toLowerCase();
+  if (PAYMENT_METHOD_VALUES.includes(key)) return key;
+  const byLabel = PAYMENT_METHODS.find((item) => item.label === String(value || '').trim());
+  return byLabel?.value || '';
+}
+
+export function normalizeInvoiceType(value) {
+  const key = String(value || '').trim().toLowerCase();
+  if (INVOICE_TYPE_VALUES.includes(key)) return key;
+  const raw = String(value || '').trim();
+  if (raw === '載具') return 'carrier';
+  if (raw === '紙本發票' || raw === '紙本') return 'paper';
+  return '';
+}
+
 /** Normalize free-text / legacy statuses into the enum. */
 export function normalizeOrderStatus(value) {
   const raw = String(value || '')

@@ -3,10 +3,10 @@ import Token from '../models/Token.js';
 import AppError from '../utils/AppError.js';
 import { ErrorCode } from '../constants/codes.js';
 import asyncHandler from './asyncHandler.js';
+import { getStoreById } from '../data/stores.js';
 import {
   findPermissionTemplateById,
   hasAssignedPermissionTemplate,
-  isSuperUserTemplate,
   managerHasPermission,
   resolveAuthScope,
 } from '../utils/managerPermission.js';
@@ -56,20 +56,34 @@ function managerAuth(permissionField) {
       throw new AppError('Unauthorized', ErrorCode.UNAUTHORIZED);
     }
 
-    if (!hasAssignedPermissionTemplate(manager)) {
-      throw new AppError('您沒有權限', ErrorCode.UNAUTHORIZED);
-    }
+    const storeAccount = manager.accountKind === 'store';
+    const superUser = manager.type === 'superuser';
+    let template = null;
 
-    const template = await findPermissionTemplateById(manager.permissionTemplate);
-    if (!template) {
-      throw new AppError('您沒有權限', ErrorCode.UNAUTHORIZED);
+    if (storeAccount) {
+      const store = getStoreById(manager.storeId);
+      if (!store) {
+        throw new AppError('門市帳號未綁定分店', ErrorCode.FORBIDDEN);
+      }
+      req.store = store;
+    } else if (!superUser) {
+      if (!hasAssignedPermissionTemplate(manager)) {
+        throw new AppError('您沒有權限', ErrorCode.UNAUTHORIZED);
+      }
+      template = await findPermissionTemplateById(manager.permissionTemplate);
+      if (!template) {
+        throw new AppError('您沒有權限', ErrorCode.UNAUTHORIZED);
+      }
+      req.store = null;
+    } else {
+      req.store = null;
     }
 
     req.manager = manager;
     req.token = token;
     req.permissionTemplate = template;
-    req.authScope = resolveAuthScope(template);
-    req.isSuperUser = isSuperUserTemplate(template);
+    req.authScope = resolveAuthScope(template, manager);
+    req.isSuperUser = superUser;
 
     if (
       permissionField &&

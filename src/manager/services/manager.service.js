@@ -5,11 +5,13 @@ import PermissionTemplate from '../../models/PermissionTemplate.js';
 import Token from '../../models/Token.js';
 import AppError from '../../utils/AppError.js';
 import { ErrorCode } from '../../constants/codes.js';
+import { getStoreById, listStores } from '../../data/stores.js';
 import {
   DEFAULT_PERMISSION_TEMPLATES,
   TYPE_TO_TEMPLATE_NAME,
   normalizeAuthScope,
 } from '../../constants/permissions.js';
+import { backfillEmployeesFromManagers } from './employee.service.js';
 import { MANAGER_TYPES } from '../../models/Manager.js';
 import {
   buildMePayload,
@@ -39,7 +41,7 @@ async function issueManagerToken(manager) {
   return tokenDoc.token;
 }
 
-async function ensureDefaultTemplates() {
+export async function ensureDefaultTemplates() {
   const byName = new Map();
   for (const seed of DEFAULT_PERMISSION_TEMPLATES) {
     let doc = await PermissionTemplate.findOne({ name: seed.name });
@@ -69,6 +71,7 @@ export async function ensureBootstrapManager() {
       ],
     });
     for (const manager of managers) {
+      if (manager.accountKind === 'store' || manager.type === 'superuser') continue;
       const name =
         TYPE_TO_TEMPLATE_NAME[manager.type] || TYPE_TO_TEMPLATE_NAME.staff;
       const template = templates.get(name);
@@ -76,24 +79,91 @@ export async function ensureBootstrapManager() {
       manager.permissionTemplate = template._id;
       await manager.save();
     }
+    await ensureStoreAccounts();
+    await backfillEmployeesFromManagers();
     return;
   }
 
   const username = (process.env.MANAGER_BOOTSTRAP_USERNAME || 'admin').toLowerCase();
   const password = process.env.MANAGER_BOOTSTRAP_PASSWORD || 'sailor1015';
-  const superTemplate = templates.get('最高權限');
 
   const manager = new Manager({
     username,
     name: 'Superuser',
     type: 'superuser',
     code: 'S000',
-    permissionTemplate: superTemplate?._id || null,
+    permissionTemplate: null,
   });
   manager.setPassword(password);
   await manager.save();
 
   console.log(`Bootstrap manager created: ${username}`);
+  await ensureStoreAccounts();
+  await backfillEmployeesFromManagers();
+}
+
+export async function removeBuiltinPermissionTemplates() {
+  const templates = await PermissionTemplate.find({
+    $or: [{ name: { $in: ['門市', '最高權限'] } }, { isSuperUser: true }],
+  });
+  if (!templates.length) {
+    await Manager.updateMany(
+      { $or: [{ accountKind: 'store' }, { type: 'superuser' }] },
+      { $set: { permissionTemplate: null } },
+    );
+    return;
+  }
+  await Manager.updateMany(
+    {
+      $or: [
+        { permissionTemplate: { $in: templates.map((template) => template._id) } },
+        { accountKind: 'store' },
+        { type: 'superuser' },
+      ],
+    },
+    { $set: { permissionTemplate: null } },
+  );
+  await PermissionTemplate.deleteMany({
+    _id: { $in: templates.map((template) => template._id) },
+  });
+}
+
+export async function ensureStoreAccounts() {
+  await removeBuiltinPermissionTemplates();
+
+  const password =
+    process.env.POS_STORE_PASSWORD ||
+    process.env.MANAGER_BOOTSTRAP_PASSWORD ||
+    'sailor1015';
+
+  for (const store of listStores()) {
+    const existing = await Manager.findOne({
+      accountKind: 'store',
+      storeId: store.storeId,
+      isDeleted: { $ne: true },
+    }).select('_id');
+    if (existing) continue;
+
+    const username = `pos-${store.storeId}`;
+    const taken = await Manager.findOne({ username }).select('_id');
+    if (taken) {
+      console.warn(`POS username ${username} is already used; skipped ${store.name}`);
+      continue;
+    }
+
+    const manager = new Manager({
+      username,
+      name: store.name,
+      type: 'staff',
+      accountKind: 'store',
+      storeId: store.storeId,
+      code: '',
+      permissionTemplate: null,
+    });
+    manager.setPassword(password);
+    await manager.save();
+    console.log(`Store POS account created: ${username} (${store.name})`);
+  }
 }
 
 export async function login({ username, password } = {}) {
@@ -120,12 +190,16 @@ export async function login({ username, password } = {}) {
     throw new AppError('帳號或密碼錯誤', ErrorCode.UNAUTHORIZED);
   }
 
-  if (!manager.permissionTemplate) {
+  const builtIn =
+    manager.accountKind === 'store' || manager.type === 'superuser';
+  if (!builtIn && !manager.permissionTemplate) {
     throw new AppError('您沒有權限', ErrorCode.UNAUTHORIZED);
   }
 
-  const template = await findPermissionTemplateById(manager.permissionTemplate);
-  if (!template) {
+  const template = builtIn
+    ? null
+    : await findPermissionTemplateById(manager.permissionTemplate);
+  if (!builtIn && !template) {
     throw new AppError('您沒有權限', ErrorCode.UNAUTHORIZED);
   }
 
@@ -147,6 +221,9 @@ export async function logout(manager, token) {
 }
 
 export async function getMe(manager) {
+  if (manager.accountKind === 'store' || manager.type === 'superuser') {
+    return buildMePayload(manager, null);
+  }
   const template = await findPermissionTemplateById(manager.permissionTemplate);
   if (!template) {
     throw new AppError('您沒有權限', ErrorCode.UNAUTHORIZED);
@@ -159,6 +236,41 @@ function inferTypeFromTemplate(template) {
   if (template?.name === '店長') return 'owner';
   if (template?.name === '店員') return 'staff';
   return 'staff';
+}
+
+function parseAccountKind(value, fallback = 'hq') {
+  const kind = String(value || fallback).trim();
+  if (kind !== 'hq' && kind !== 'store') {
+    throw new AppError(
+      { field: 'accountKind', message: 'accountKind 只能是 hq 或 store' },
+      ErrorCode.BAD_REQUEST
+    );
+  }
+  return kind;
+}
+
+async function assertStoreAccountSlot(storeId, excludeId) {
+  const store = getStoreById(storeId);
+  if (!store) {
+    throw new AppError(
+      { field: 'storeId', message: '找不到分店' },
+      ErrorCode.BAD_REQUEST
+    );
+  }
+  const filter = {
+    accountKind: 'store',
+    storeId: store.storeId,
+    isDeleted: { $ne: true },
+  };
+  if (excludeId) filter._id = { $ne: excludeId };
+  const exists = await Manager.findOne(filter).select('_id');
+  if (exists) {
+    throw new AppError(
+      { field: 'storeId', message: '這間門市已有 POS 帳號' },
+      ErrorCode.CONFLICT
+    );
+  }
+  return store;
 }
 
 async function assertUniqueCode(code, excludeId) {
@@ -207,11 +319,19 @@ export async function createManager(body = {}) {
       ErrorCode.BAD_REQUEST
     );
   }
-  if (!templateId) {
+  const accountKind = parseAccountKind(body.accountKind, 'hq');
+  let storeId = null;
+  if (accountKind === 'store') {
+    storeId = (await assertStoreAccountSlot(body.storeId)).storeId;
+  }
+
+  if (accountKind === 'store') {
+    templateId = null;
+  } else if (!templateId) {
     const templates = await ensureDefaultTemplates();
     templateId = templates.get(TYPE_TO_TEMPLATE_NAME.staff)?._id || null;
   }
-  if (!templateId) {
+  if (accountKind !== 'store' && !templateId) {
     throw new AppError(
       { field: 'permissionTemplateId', message: '請選擇權限範本' },
       ErrorCode.BAD_REQUEST
@@ -227,7 +347,7 @@ export async function createManager(body = {}) {
   }
 
   const template = await findPermissionTemplateById(templateId);
-  const code = await assertUniqueCode(body.code);
+  const code = accountKind === 'store' ? '' : await assertUniqueCode(body.code);
   const type = MANAGER_TYPES.includes(body.type)
     ? body.type
     : inferTypeFromTemplate(template);
@@ -236,6 +356,8 @@ export async function createManager(body = {}) {
     username,
     name,
     type,
+    accountKind,
+    storeId,
     code,
     permissionTemplate: templateId,
   });
@@ -265,8 +387,18 @@ export async function updateManager(id, body = {}) {
   }
 
   if (body.name !== undefined) manager.name = String(body.name || '').trim();
-  if (body.code !== undefined) {
-    manager.code = await assertUniqueCode(body.code, manager._id);
+  if (body.accountKind !== undefined) {
+    manager.accountKind = parseAccountKind(body.accountKind);
+  }
+  if (manager.accountKind === 'store') {
+    const nextStoreId = body.storeId !== undefined ? body.storeId : manager.storeId;
+    manager.storeId = (await assertStoreAccountSlot(nextStoreId, manager._id)).storeId;
+    manager.code = '';
+  } else {
+    manager.storeId = null;
+    if (body.code !== undefined) {
+      manager.code = await assertUniqueCode(body.code, manager._id);
+    }
   }
   if (body.type !== undefined && MANAGER_TYPES.includes(body.type)) {
     manager.type = body.type;

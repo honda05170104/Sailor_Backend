@@ -69,7 +69,7 @@ function resolveRange(timeZone, from, to) {
   };
 }
 
-export async function getDashboard({ from, to } = {}) {
+export async function getDashboard({ from, to, storeId } = {}) {
   const times = await getTimes();
   const timeZone = times.timezone || "Asia/Taipei";
   const today = zonedParts(new Date(), timeZone);
@@ -80,7 +80,11 @@ export async function getDashboard({ from, to } = {}) {
     toAt: zonedInstant(timeZone, tomorrow.year, tomorrow.month, tomorrow.day),
   };
   const vips = listVips();
-  const stores = listStores();
+  const scopedStoreId =
+    storeId == null || storeId === "" ? null : Number(storeId);
+  const stores = listStores().filter(
+    (store) => scopedStoreId == null || store.storeId === scopedStoreId
+  );
   const baseVip = vips.find((vip) => isBaseVip(vip)) || vips[0];
   const tierIndex = new Map(vips.map((vip, index) => [vip.id, index]));
 
@@ -148,6 +152,8 @@ export async function getDashboard({ from, to } = {}) {
   let unassignedTodayNewMembers = 0;
 
   for (const row of memberRows) {
+    const rowStore = row._id?.store ?? null;
+    if (scopedStoreId != null && rowStore !== scopedStoreId) continue;
     const count = Number(row.count) || 0;
     const vipId = row._id?.vip ? String(row._id.vip) : "";
     const index = tierIndex.has(vipId) ? tierIndex.get(vipId) : tierIndex.get(baseVip?.id);
@@ -158,18 +164,20 @@ export async function getDashboard({ from, to } = {}) {
     else unassignedMembers += count;
   }
 
-  for (const [storeId, count] of newMembersByStore) {
+  for (const [rowStoreId, count] of newMembersByStore) {
+    if (scopedStoreId != null && rowStoreId !== scopedStoreId) continue;
     newMembers += count;
-    if (!cardByStoreId.has(storeId)) unassignedNewMembers += count;
+    if (!cardByStoreId.has(rowStoreId)) unassignedNewMembers += count;
   }
 
-  for (const [storeId, count] of todayMembersByStore) {
+  for (const [rowStoreId, count] of todayMembersByStore) {
+    if (scopedStoreId != null && rowStoreId !== scopedStoreId) continue;
     todayNewMembers += count;
-    if (!cardByStoreId.has(storeId)) unassignedTodayNewMembers += count;
+    if (!cardByStoreId.has(rowStoreId)) unassignedTodayNewMembers += count;
   }
 
   let totalRevenue = 0;
-  for (const amount of salesByBranch.values()) totalRevenue += amount;
+  for (const card of storeCards) totalRevenue += card.revenue;
 
   return {
     date: ymdFromParts(today),
@@ -177,7 +185,7 @@ export async function getDashboard({ from, to } = {}) {
     to: range.to,
     timezone: timeZone,
     total: {
-      name: "全部",
+      name: scopedStoreId != null && storeCards[0] ? storeCards[0].name : "全部",
       revenue: totalRevenue,
       tiers: totalTiers,
       memberTotal: memberTotal(totalTiers),

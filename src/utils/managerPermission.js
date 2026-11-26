@@ -4,6 +4,7 @@ import {
   AUTH_SCOPE_KEYS,
   emptyAuthScope,
   normalizeAuthScope,
+  STORE_POS_SCOPE,
 } from '../constants/permissions.js';
 import AppError from './AppError.js';
 import { ErrorCode } from '../constants/codes.js';
@@ -40,7 +41,13 @@ export async function findPermissionTemplateById(templateId) {
   return PermissionTemplate.findById(templateId);
 }
 
-export function resolveAuthScope(template) {
+export function isSuperUserManager(manager) {
+  return manager?.type === 'superuser';
+}
+
+export function resolveAuthScope(template, manager) {
+  if (isSuperUserManager(manager)) return emptyAuthScope(true);
+  if (manager?.accountKind === 'store') return { ...STORE_POS_SCOPE };
   if (!template) return emptyAuthScope(false);
   if (isSuperUserTemplate(template)) return emptyAuthScope(true);
   return normalizeAuthScope(template.authScope || {});
@@ -49,8 +56,9 @@ export function resolveAuthScope(template) {
 export function managerHasPermission(manager, template, permissionField) {
   if (!permissionField) return true;
   if (!AUTH_SCOPE_KEYS.includes(permissionField)) return false;
-  if (isSuperUserTemplate(template)) return true;
-  const scope = resolveAuthScope(template);
+  if (isSuperUserManager(manager) || isSuperUserTemplate(template)) return true;
+  if (manager?.accountKind === 'store') return STORE_POS_SCOPE[permissionField] === true;
+  const scope = resolveAuthScope(template, manager);
   return scope[permissionField] === true;
 }
 
@@ -78,13 +86,19 @@ export async function normalizePermissionTemplateId(raw) {
 }
 
 export function buildMePayload(manager, template) {
-  const isSuperUser = isSuperUserTemplate(template);
+  const storeAccount = manager?.accountKind === 'store';
+  const isSuperUser = isSuperUserManager(manager);
+  const managerJson = manager.toSafeJSON();
   return {
-    manager: manager.toSafeJSON(),
-    permissionTemplate: sanitizePermissionTemplateForApi(template, {
-      includeSuperUserFlag: true,
-    }),
-    authScope: resolveAuthScope(template),
+    manager: managerJson,
+    store: managerJson.store || null,
+    permissionTemplate:
+      storeAccount || isSuperUser
+        ? null
+        : sanitizePermissionTemplateForApi(template, {
+            includeSuperUserFlag: true,
+          }),
+    authScope: resolveAuthScope(storeAccount || isSuperUser ? null : template, manager),
     isSuperUser,
   };
 }

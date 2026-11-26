@@ -17,6 +17,10 @@ import * as promotionController from "../controllers/promotion.controller.js";
 import * as messageController from "../controllers/message.controller.js";
 import * as dashboardController from "../controllers/dashboard.controller.js";
 import * as importedOrderController from "../controllers/imported-order.controller.js";
+import * as employeeController from "../controllers/employee.controller.js";
+import * as productController from "../controllers/product.controller.js";
+import * as inventoryController from "../controllers/inventory.controller.js";
+import * as checkoutController from "../controllers/checkout.controller.js";
 
 const router = express.Router();
 
@@ -75,9 +79,30 @@ router.post(
   managerAccountController.remove
 );
 
+router.post("/employees/identify", managerAuth(), employeeController.identify);
+router.get("/employees", managerAuth("canManageManagers"), employeeController.list);
+router.post("/employees", managerAuth("canManageManagers"), employeeController.create);
+router.post(
+  "/employees/:id",
+  managerAuth("canManageManagers"),
+  employeeController.update
+);
+router.post(
+  "/employees/:id/delete",
+  managerAuth("canManageManagers"),
+  employeeController.remove
+);
+
 router.get("/dashboard", managerAuth("canViewDashboard"), dashboardController.get);
 
 router.get("/branches", managerAuth("canViewBranches"), branchController.list);
+router.get("/products/:id/stock", managerAuth("canManageInventory"), inventoryController.get);
+router.post("/products/:id/stock/inbound", managerAuth("canAdjustStock"), inventoryController.inbound);
+router.post("/products/:id/stock/transfer", managerAuth("canAdjustStock"), inventoryController.transfer);
+router.post("/products/:id/stock/adjust", managerAuth("canAdjustStock"), inventoryController.adjust);
+router.get("/transactions/today", managerAuth("canCreateOrders"), checkoutController.today);
+router.get("/checkout/variants", managerAuth("canCreateOrders"), checkoutController.search);
+router.post("/checkout", managerAuth("canCreateOrders"), checkoutController.create);
 router.get(
   "/imported-orders",
   managerAuth("canViewImportedOrders"),

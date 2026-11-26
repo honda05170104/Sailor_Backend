@@ -81,6 +81,10 @@ const userCouponSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    issuedByCode: { type: String, trim: true, default: '' },
+    issuedStoreId: { type: Number, default: null },
+    usedByCode: { type: String, trim: true, default: '' },
+    usedStoreId: { type: Number, default: null },
   },
   { timestamps: true, versionKey: false, collection: 'userCoupons' }
 );
@@ -105,6 +109,10 @@ userCouponSchema.methods.toSafeJSON = function toSafeJSON() {
     issuedAt: this.issuedAt || this.createdAt || null,
     expiresAt: this.expiresAt || null,
     usedAt: this.usedAt || null,
+    issuedByCode: this.issuedByCode || '',
+    issuedStoreId: this.issuedStoreId ?? null,
+    usedByCode: this.usedByCode || '',
+    usedStoreId: this.usedStoreId ?? null,
   };
 };
 

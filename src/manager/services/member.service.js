@@ -314,7 +314,7 @@ function toFiniteNumber(value, field) {
   return n;
 }
 
-export async function updateMember(id, payload = {}, manager) {
+export async function updateMember(id, payload = {}, manager, employee) {
   if (!mongoose.isValidObjectId(id)) {
     throw new AppError("User not found", ErrorCode.NOT_FOUND);
   }
@@ -425,7 +425,7 @@ export async function updateMember(id, payload = {}, manager) {
     try {
       await recordBalanceAdjustment(user, beforeBalance, {
         branchId: payload.branchId,
-        staff: manager?.name || manager?.username || "",
+        staff: employee?.code || manager?.name || manager?.username || "",
       });
     } catch (error) {
       user.prepaidFeed = beforeBalance.prepaidFeed;

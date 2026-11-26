@@ -71,12 +71,6 @@ export function normalizeAuthScope(input = {}) {
 /** Default templates seeded for Sailor (name is unique). */
 export const DEFAULT_PERMISSION_TEMPLATES = Object.freeze([
   {
-    name: '最高權限',
-    description: '系統最高權限，略過所有 authScope 檢查',
-    isSuperUser: true,
-    authScope: emptyAuthScope(true),
-  },
-  {
     name: '店長',
     description: '門市營運：會員、行銷、物種、匯入；不可管帳號與權限範本',
     isSuperUser: false,
@@ -107,9 +101,26 @@ export const DEFAULT_PERMISSION_TEMPLATES = Object.freeze([
   },
 ]);
 
+/** Fixed permissions for a store POS login. Not a permission template. */
+export const STORE_POS_SCOPE = Object.freeze(
+  normalizeAuthScope({
+    canViewDashboard: true,
+    canManageMembers: true,
+    canAdjustMemberBalance: true,
+    canIssueCoupons: true,
+    canUseCoupons: true,
+    canViewBranches: true,
+    canImportOrders: true,
+    canViewImportedOrders: true,
+    canViewVips: true,
+    canCreateOrders: true,
+    canViewSalesReport: true,
+    canManageInventory: true,
+  }),
+);
+
 /** Map legacy Manager.type → default template name. */
 export const TYPE_TO_TEMPLATE_NAME = Object.freeze({
-  superuser: '最高權限',
   owner: '店長',
   staff: '店員',
 });

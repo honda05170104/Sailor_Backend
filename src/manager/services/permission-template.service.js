@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import PermissionTemplate from '../../models/PermissionTemplate.js';
 import Manager from '../../models/Manager.js';
+import Employee from '../../models/Employee.js';
 import AppError from '../../utils/AppError.js';
 import { ErrorCode } from '../../constants/codes.js';
 import {
@@ -11,10 +12,10 @@ import {
 import { sanitizePermissionTemplateForApi } from '../../utils/managerPermission.js';
 
 export async function listPermissionTemplates() {
-  const templates = await PermissionTemplate.find({}).sort({
-    isSuperUser: -1,
-    name: 1,
-  });
+  const templates = await PermissionTemplate.find({
+    isSuperUser: { $ne: true },
+    name: { $nin: ['門市', '最高權限'] },
+  }).sort({ name: 1 });
   return {
     permissionTemplates: templates.map((doc) =>
       sanitizePermissionTemplateForApi(doc, { includeSuperUserFlag: true })
@@ -154,6 +155,10 @@ export async function deletePermissionTemplate(id) {
     throw new AppError('仍有管理者使用此範本，無法刪除', ErrorCode.CONFLICT);
   }
 
+  await Employee.updateMany(
+    { permissionTemplate: template._id },
+    { $set: { permissionTemplate: null } }
+  );
   await template.deleteOne();
   return null;
 }

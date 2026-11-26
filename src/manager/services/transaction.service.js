@@ -263,6 +263,7 @@ export async function importOrderExport({
   branchId,
   file,
   orderDate: rawOrderDate,
+  employeeCode,
 } = {}) {
   const id = String(branchId || '').trim();
   if (!id || !mongoose.isValidObjectId(id)) {
@@ -333,6 +334,7 @@ export async function importOrderExport({
     batch = await OrderImport.create({
       branch: branch._id,
       orderDate,
+      employeeCode: String(employeeCode || '').trim(),
       totalOrders: orders.length,
     });
   } catch (error) {

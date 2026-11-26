@@ -1,7 +1,9 @@
 import mongoose from 'mongoose';
 import crypto from 'crypto';
+import { getStoreById, toStoreJSON } from '../data/stores.js';
 
 const MANAGER_TYPES = ['superuser', 'owner', 'staff'];
+const ACCOUNT_KINDS = ['hq', 'store'];
 
 function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -46,7 +48,19 @@ const managerSchema = new mongoose.Schema(
       required: true,
       index: true,
     },
-    /** Floor / POS staff code for sales attribution. */
+    /** hq = 總部後台；store = 這間門市的 POS 登入。 */
+    accountKind: {
+      type: String,
+      enum: ACCOUNT_KINDS,
+      default: 'hq',
+      index: true,
+    },
+    /** Set when accountKind is store. Matches stores.js storeId. */
+    storeId: {
+      type: Number,
+      default: null,
+    },
+    /** Legacy person-account staff code. Store POS uses Employee instead. */
     code: {
       type: String,
       trim: true,
@@ -75,6 +89,18 @@ managerSchema.index(
   }
 );
 
+managerSchema.index(
+  { storeId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      accountKind: 'store',
+      isDeleted: false,
+      storeId: { $type: 'number' },
+    },
+  }
+);
+
 managerSchema.methods.setPassword = function setPassword(password) {
   this.passwordHash = hashPassword(password);
 };
@@ -91,11 +117,17 @@ managerSchema.methods.toSafeJSON = function toSafeJSON() {
         ? { id: this.permissionTemplate }
         : null;
 
+  const store =
+    this.accountKind === 'store' ? toStoreJSON(getStoreById(this.storeId)) : null;
+
   return {
     id: this._id,
     username: this.username,
     name: this.name,
     type: this.type,
+    accountKind: this.accountKind || 'hq',
+    storeId: this.storeId ?? null,
+    store,
     code: this.code || '',
     permissionTemplate: template,
     isDeleted: this.isDeleted === true,
@@ -104,5 +136,5 @@ managerSchema.methods.toSafeJSON = function toSafeJSON() {
   };
 };
 
-export { MANAGER_TYPES };
+export { MANAGER_TYPES, ACCOUNT_KINDS };
 export default mongoose.model('Manager', managerSchema);
