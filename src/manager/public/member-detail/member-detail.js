@@ -263,6 +263,7 @@ function renderMemberDetail(user, transactions, coupons, pets) {
   document.getElementById("member-mobile").textContent = user.mobile || "—";
   document.getElementById("member-line").innerHTML = lineStatusHtml(user);
   document.getElementById("member-store").textContent = registeredStoreLabel(user);
+  document.getElementById("member-created-at").textContent = formatDate(user.createdAt);
   document.getElementById("member-last-used").textContent = formatDate(user.lastUsedAt);
   document.getElementById("member-birthday").textContent = user.birthday || "—";
   document.getElementById("member-gender").textContent = genderLabel(user.gender);

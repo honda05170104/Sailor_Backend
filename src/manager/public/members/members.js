@@ -49,7 +49,7 @@
     cachedUsers = users;
 
     if (!users.length) {
-      rows.innerHTML = `<tr><td colspan="9" class="empty">${
+      rows.innerHTML = `<tr><td colspan="10" class="empty">${
         hasMemberFilter() ? "找不到符合的會員" : "尚無會員資料"
       }</td></tr>`;
       return;
@@ -65,6 +65,7 @@
         <td>${escapeHtml(user.mobile || "—")}</td>
         <td>${escapeHtml(user.displayName || "—")}</td>
         <td>${escapeHtml(registeredStoreLabel(user))}</td>
+        <td>${escapeHtml(formatDate(user.createdAt))}</td>
         <td>${escapeHtml(vipName(user))}</td>
         <td>${escapeHtml(formatVipExpiry(user))}</td>
         <td>${escapeHtml(user.totalSpend ?? 0)}</td>
