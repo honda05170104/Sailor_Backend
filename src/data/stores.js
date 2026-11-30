@@ -71,17 +71,41 @@ export const STORES = [
     phone: '07 586 6090',
     lineUrl: 'https://lin.ee/haZB1yM',
   },
+  {
+    id: '334d942e5f98e6585ea1b74c',
+    storeId: 9,
+    name: '展覽',
+    address: '',
+    phone: '',
+    lineUrl: '',
+    visible: false,
+  },
 ].map((store) => ({
   hoursLabel: DEFAULT_HOURS_LABEL,
   hours: DEFAULT_HOURS,
+  visible: true,
   ...store,
 }));
 
 const storeById = new Map(STORES.map((store) => [String(store.id), store]));
 const storeByStoreId = new Map(STORES.map((store) => [store.storeId, store]));
 
-export function listStores() {
-  return STORES.map(toStoreJSON);
+export function parseStoreListVisible(value) {
+  if (value == null) return undefined;
+  const raw = String(Array.isArray(value) ? value[0] : value)
+    .trim()
+    .toLowerCase();
+  if (!raw || raw === 'all') return undefined;
+  if (raw === 'true' || raw === '1' || raw === 'yes' || raw === 'on') return true;
+  if (raw === 'false' || raw === '0' || raw === 'no' || raw === 'off') return false;
+  return undefined;
+}
+
+export function listStores({ visible } = {}) {
+  const stores = STORES.map(toStoreJSON);
+  if (visible === true) return stores.filter((store) => store.visible);
+  if (visible === false) return stores.filter((store) => !store.visible);
+  return stores;
 }
 
 export function getStoreById(id) {
@@ -127,6 +151,7 @@ export function toStoreJSON(store) {
     lineUrl: store.lineUrl || '',
     hoursLabel: store.hoursLabel || '',
     hours: store.hours || '',
+    visible: store.visible !== false,
   };
 }
 
