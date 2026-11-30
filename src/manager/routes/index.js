@@ -101,8 +101,20 @@ router.post("/products/:id/stock/inbound", managerAuth("canAdjustStock"), invent
 router.post("/products/:id/stock/transfer", managerAuth("canAdjustStock"), inventoryController.transfer);
 router.post("/products/:id/stock/adjust", managerAuth("canAdjustStock"), inventoryController.adjust);
 router.get("/transactions/today", managerAuth("canCreateOrders"), checkoutController.today);
+router.get(
+  "/checkout/categories",
+  managerAuth("canCreateOrders"),
+  checkoutController.categories
+);
 router.get("/checkout/variants", managerAuth("canCreateOrders"), checkoutController.search);
 router.post("/checkout", managerAuth("canCreateOrders"), checkoutController.create);
+router.get(
+  "/products/categories",
+  managerAuth("canManageInventory"),
+  productController.categories
+);
+router.get("/products", managerAuth("canManageInventory"), productController.list);
+router.get("/products/:id", managerAuth("canManageInventory"), productController.get);
 router.get(
   "/imported-orders",
   managerAuth("canViewImportedOrders"),

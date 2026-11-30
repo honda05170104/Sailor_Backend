@@ -21,6 +21,12 @@ export const today = asyncHandler(async (req, res) => {
   return success(res, data);
 });
 
+export const categories = asyncHandler(async (req, res) => {
+  requireStoreSession(req);
+  const data = await checkoutService.listCheckoutCategories();
+  return success(res, data);
+});
+
 export const search = asyncHandler(async (req, res) => {
   const store = requireStoreSession(req);
   const data = await checkoutService.searchCheckoutVariants({
@@ -43,6 +49,8 @@ export const create = asyncHandler(async (req, res) => {
     invoiceType: body.invoiceType,
     invoice: body.invoice,
     note: body.note,
+    userCouponId: body.userCouponId,
+    pointsUsed: body.pointsUsed,
     employeeCode: employee?.code || body.employeeCode || '',
   });
   return success(res, data);

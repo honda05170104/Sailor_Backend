@@ -27,7 +27,7 @@ const transactionSchema = new mongoose.Schema(
     user: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
-      required: true,
+      default: null,
       index: true,
     },
     branch: {
@@ -58,9 +58,18 @@ const transactionSchema = new mongoose.Schema(
     paymentStatus: { type: String, trim: true, default: '' },
     shippingStatus: { type: String, trim: true, default: '' },
     tags: { type: String, trim: true, default: '' },
-    /** New checkout uses cash/transfer/card/linepay. Imports keep free text. */
+    /** New checkout uses cash/transfer/card. Imports keep free text. */
     paymentMethod: { type: String, trim: true, default: '' },
     totalAmount: { type: Number, default: 0 },
+    /** Coupon discount applied at POS checkout (NT$). */
+    discountAmount: { type: Number, default: 0, min: 0 },
+    /** Points (storedCredit) redeemed at POS checkout (NT$). */
+    pointsUsed: { type: Number, default: 0, min: 0 },
+    userCoupon: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'UserCoupon',
+      default: null,
+    },
     /** carrier = 載具, paper = 紙本發票. Empty on older imported rows. */
     invoiceType: {
       type: String,
@@ -118,6 +127,9 @@ transactionSchema.methods.toSafeJSON = function toSafeJSON() {
     paymentMethodLabel:
       paymentMethodLabel(this.paymentMethod) || this.paymentMethod || '',
     totalAmount: this.totalAmount,
+    discountAmount: this.discountAmount || 0,
+    pointsUsed: this.pointsUsed || 0,
+    userCoupon: this.userCoupon || null,
     invoiceType: this.invoiceType || '',
     invoiceTypeLabel: invoiceTypeLabel(this.invoiceType) || '',
     invoice: this.invoice,

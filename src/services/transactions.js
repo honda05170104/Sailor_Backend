@@ -12,9 +12,13 @@ export const DEFAULT_TRANSACTION_ORDER_STATUS = 'completed';
 export const PAYMENT_METHODS = Object.freeze([
   { value: 'cash', label: '現金' },
   { value: 'transfer', label: '匯款' },
-  { value: 'card', label: '刷卡' },
-  { value: 'linepay', label: 'Line Pay' },
+  { value: 'card', label: '信用卡' },
 ]);
+
+/** Legacy labels still shown for older rows. */
+const LEGACY_PAYMENT_METHOD_LABELS = Object.freeze({
+  linepay: 'Line Pay',
+});
 
 export const PAYMENT_METHOD_VALUES = Object.freeze(
   PAYMENT_METHODS.map((item) => item.value)
@@ -40,7 +44,9 @@ export const INVOICE_TYPE_LABELS = Object.freeze(
 
 export function paymentMethodLabel(value) {
   const key = String(value || '').trim();
-  return PAYMENT_METHOD_LABELS[key] || key || '';
+  return (
+    PAYMENT_METHOD_LABELS[key] || LEGACY_PAYMENT_METHOD_LABELS[key] || key || ''
+  );
 }
 
 export function invoiceTypeLabel(value) {

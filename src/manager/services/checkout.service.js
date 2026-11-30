@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import Product from '../../models/Product.js';
 import User from '../../models/User.js';
+import UserCoupon from '../../models/UserCoupon.js';
 import Inventory from '../../models/Inventory.js';
 import StockMovement from '../../models/StockMovement.js';
 import Transaction from '../../models/Transaction.js';
@@ -8,6 +9,7 @@ import AppError from '../../utils/AppError.js';
 import { ErrorCode } from '../../constants/codes.js';
 import { getStoreById, requireStore } from '../../data/stores.js';
 import { getLifetimeSpend } from '../../services/vip.js';
+import { effectiveCouponStatus } from '../../services/coupons.js';
 import {
   addDays,
   ymdFromParts,
@@ -21,10 +23,22 @@ import {
   paymentMethodLabel,
   invoiceTypeLabel,
 } from '../../services/transactions.js';
-import { addQuantity } from './inventory.service.js';
-
 const SEARCH_LIMIT = 80;
 const NOTE_LIMIT = 500;
+
+function couponDiscountFor(subtotal, coupon) {
+  const total = Math.max(0, Math.round(Number(subtotal) || 0));
+  if (!coupon || total <= 0) return 0;
+  const minSpend = Math.max(0, Number(coupon.minSpend) || 0);
+  if (total < minSpend) {
+    fail('userCouponId', `未達優惠券低消 ${minSpend}`);
+  }
+  if (coupon.type === 'percent') {
+    const percent = Math.max(0, Number(coupon.value) || 0);
+    return Math.min(total, Math.round((total * percent) / 100));
+  }
+  return Math.min(total, Math.max(0, Math.round(Number(coupon.value) || 0)));
+}
 
 function fail(field, message, code = ErrorCode.BAD_REQUEST) {
   throw new AppError({ field, message }, code);
@@ -95,6 +109,16 @@ export async function listTodayTransactions({ store } = {}) {
     storeName: branch.name,
     date: ymdFromParts(today),
     transactions: transactions.map((txn) => txn.toSafeJSON()),
+  };
+}
+
+export async function listCheckoutCategories() {
+  const categories = await Product.distinct('category');
+  return {
+    categories: categories
+      .map((name) => String(name || '').trim())
+      .filter(Boolean)
+      .sort((a, b) => a.localeCompare(b, 'zh-Hant')),
   };
 }
 
@@ -188,6 +212,8 @@ export async function createCheckout({
   invoiceType,
   invoice,
   note,
+  userCouponId,
+  pointsUsed,
   employeeCode,
 }) {
   const branch = requirePosStore(store);
@@ -203,11 +229,15 @@ export async function createCheckout({
   const text = String(note ?? '').trim();
   if (text.length > NOTE_LIMIT) fail('note', '備註太長');
 
-  if (!mongoose.isValidObjectId(userId)) {
-    fail('userId', '請選擇會員', ErrorCode.BAD_REQUEST);
+  const rawUserId = String(userId || '').trim();
+  let user = null;
+  if (rawUserId) {
+    if (!mongoose.isValidObjectId(rawUserId)) {
+      fail('userId', '會員資料不正確', ErrorCode.BAD_REQUEST);
+    }
+    user = await User.findById(rawUserId);
+    if (!user) fail('userId', '找不到會員', ErrorCode.NOT_FOUND);
   }
-  const user = await User.findById(userId);
-  if (!user) fail('userId', '找不到會員', ErrorCode.NOT_FOUND);
 
   if (!Array.isArray(items) || !items.length) {
     fail('items', '請加入商品');
@@ -244,20 +274,71 @@ export async function createCheckout({
     });
   }
 
-  const totalAmount = lines.reduce((sum, line) => sum + line.subtotal, 0);
+  const subtotal = lines.reduce((sum, line) => sum + line.subtotal, 0);
+
+  let issuedCoupon = null;
+  const couponId = String(userCouponId || '').trim();
+  if (couponId) {
+    if (!user) fail('userCouponId', '未選會員無法使用優惠券');
+    if (!mongoose.isValidObjectId(couponId)) {
+      fail('userCouponId', '優惠券資料不正確');
+    }
+    issuedCoupon = await UserCoupon.findById(couponId);
+    if (!issuedCoupon || String(issuedCoupon.user) !== String(user._id)) {
+      fail('userCouponId', '找不到優惠券', ErrorCode.NOT_FOUND);
+    }
+    const status = effectiveCouponStatus(issuedCoupon);
+    if (status === 'used') fail('userCouponId', '優惠券已使用', ErrorCode.CONFLICT);
+    if (status === 'expired') fail('userCouponId', '優惠券已過期');
+  }
+
+  const discountAmount = couponDiscountFor(subtotal, issuedCoupon);
+  const afterCoupon = Math.max(0, subtotal - discountAmount);
+  const requestedPoints = wholeNumber(pointsUsed ?? 0, 'pointsUsed', 0);
+  if (requestedPoints && !user) {
+    fail('pointsUsed', '未選會員無法使用點數');
+  }
+  const availablePoints = Math.max(0, Math.floor(Number(user?.storedCredit) || 0));
+  if (requestedPoints > availablePoints) {
+    fail('pointsUsed', '點數不足');
+  }
+  if (requestedPoints > afterCoupon) {
+    fail('pointsUsed', '點數折抵不可超過應付金額');
+  }
+  const pointsApplied = requestedPoints;
+  const totalAmount = Math.max(0, afterCoupon - pointsApplied);
+
   const code = String(employeeCode || '').trim();
   const now = new Date();
   const txnNo = generateTxnNo(now);
   const storeCheck = getStoreById(branch.storeId);
+  const noteParts = [text];
+  if (discountAmount) {
+    noteParts.push(`優惠券折抵 ${discountAmount}`);
+  }
+  if (pointsApplied) {
+    noteParts.push(`點數折抵 ${pointsApplied}`);
+  }
+  const noteText = noteParts.filter(Boolean).join('；').slice(0, NOTE_LIMIT);
 
   const transaction = await inTransaction(async (session) => {
     for (const line of lines) {
-      await addQuantity(session, {
-        productId: line.productId,
-        variantExternalId: line.variantExternalId,
-        storeId: branch.storeId,
-        delta: -line.quantity,
-      });
+      // POS checkout does not block on stock; allow balance to go negative.
+      await Inventory.findOneAndUpdate(
+        {
+          variantExternalId: line.variantExternalId,
+          storeId: branch.storeId,
+        },
+        {
+          $inc: { quantity: -line.quantity },
+          $setOnInsert: {
+            productId: line.productId,
+            variantExternalId: line.variantExternalId,
+            storeId: branch.storeId,
+          },
+        },
+        { upsert: true, new: true, session }
+      );
       await StockMovement.create(
         [
           {
@@ -274,16 +355,33 @@ export async function createCheckout({
       );
     }
 
+    if (issuedCoupon) {
+      issuedCoupon.status = 'used';
+      issuedCoupon.usedAt = now;
+      issuedCoupon.usedByCode = code;
+      issuedCoupon.usedStoreId = branch.storeId;
+      await issuedCoupon.save({ session });
+    }
+
+    if (pointsApplied && user) {
+      const before = Math.max(0, Number(user.storedCredit) || 0);
+      if (pointsApplied > before) {
+        fail('pointsUsed', '點數不足');
+      }
+      user.storedCredit = before - pointsApplied;
+      await user.save({ session });
+    }
+
     const [created] = await Transaction.create(
       [
         {
-          user: user._id,
+          user: user?._id || null,
           branch: branch._id,
           txnNo,
           externalOrderId: txnNo,
           orderNo: txnNo,
-          customerName: user.displayName || '',
-          customerMobile: user.mobile || '',
+          customerName: user?.displayName || '散客',
+          customerMobile: user?.mobile || '',
           source: '門市結帳',
           orderStatus: 'completed',
           paymentStatus: 'paid',
@@ -291,8 +389,11 @@ export async function createCheckout({
           invoiceType: invoiceKind,
           invoice: invoiceValue,
           totalAmount,
+          discountAmount,
+          pointsUsed: pointsApplied,
+          userCoupon: issuedCoupon?._id || null,
           staff: code,
-          note: text,
+          note: noteText,
           items: lines.map((line) => ({
             name: line.name,
             sku: line.sku,
@@ -310,8 +411,10 @@ export async function createCheckout({
     return created;
   });
 
-  const totalSpend = await getLifetimeSpend(user._id);
-  await User.updateOne({ _id: user._id }, { $set: { totalSpend } });
+  if (user) {
+    const totalSpend = await getLifetimeSpend(user._id);
+    await User.updateOne({ _id: user._id }, { $set: { totalSpend } });
+  }
 
   return {
     transaction: {
