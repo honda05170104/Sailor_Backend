@@ -10,7 +10,7 @@ import userRoutes from "./user/routes/index.js";
 import managerRoutes from "./manager/routes/index.js";
 import { ensureBootstrapManager } from "./manager/services/manager.service.js";
 import { ensureGlobalConfig } from "./manager/services/config.service.js";
-import { listStores } from "./data/stores.js";
+import { listStores, parseStoreListVisible } from "./data/stores.js";
 import { listVips } from "./data/vips.js";
 import { listPromotions } from "./manager/services/promotion.service.js";
 import { startAgenda, stopAgenda } from "./jobs/agenda.js";
@@ -59,7 +59,12 @@ app.get(
 );
 app.get(
   "/api/v1/stores",
-  asyncHandler(async (_req, res) => success(res, { stores: listStores() })),
+  asyncHandler(async (req, res) => {
+    const visible = parseStoreListVisible(req.query.visible);
+    return success(res, {
+      stores: listStores({ visible: visible ?? true }),
+    });
+  }),
 );
 app.get(
   "/api/v1/promotions",

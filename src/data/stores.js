@@ -35,6 +35,8 @@ export const STORES = [
     address: '南港路二段20巷5號B1',
     phone: '02 2651 2131',
     lineUrl: 'https://lin.ee/PBdBnkf',
+    /** POS checkout skips payment/invoice step. */
+    posPaymentStep: false,
   },
   {
     id: '6a96ac0f32cbbe5c8e26b432',
@@ -45,6 +47,7 @@ export const STORES = [
     address: '桃園市桃園區中寧里',
     phone: '03 215 1745',
     lineUrl: 'https://lin.ee/KY5mOAN',
+    posPaymentStep: false,
   },
   {
     id: '6a96abff32cbbe5c8e26b41f',
@@ -77,6 +80,7 @@ export const STORES = [
     address: '臺南市安南區鳳凰里北安路三段179號',
     phone: '06 245 0255',
     lineUrl: 'https://lin.ee/UBL2twj',
+    posPaymentStep: false,
   },
   {
     id: '6ab374b9daf4b209977af838',
@@ -87,18 +91,47 @@ export const STORES = [
     address: '高雄市鼓山區龍水里明誠四路112號1F',
     phone: '07 586 6090',
     lineUrl: 'https://lin.ee/haZB1yM',
+    posPaymentStep: false,
+  },
+  {
+    id: '334d942e5f98e6585ea1b74c',
+    storeId: 9,
+    name: '展覽',
+    invoiceTitle: '展覽',
+    taxId: '00000009',
+    address: '',
+    phone: '',
+    lineUrl: '',
+    posPaymentStep: false,
+    visible: false,
   },
 ].map((store) => ({
   hoursLabel: DEFAULT_HOURS_LABEL,
   hours: DEFAULT_HOURS,
+  posPaymentStep: true,
+  visible: true,
   ...store,
 }));
 
 const storeById = new Map(STORES.map((store) => [String(store.id), store]));
 const storeByStoreId = new Map(STORES.map((store) => [store.storeId, store]));
 
-export function listStores() {
-  return STORES.map(toStoreJSON);
+export function parseStoreListVisible(value) {
+  if (value == null) return undefined;
+  const raw = String(Array.isArray(value) ? value[0] : value)
+    .trim()
+    .toLowerCase();
+  if (!raw || raw === 'all') return undefined;
+  if (raw === 'true' || raw === '1' || raw === 'yes' || raw === 'on') return true;
+  if (raw === 'false' || raw === '0' || raw === 'no' || raw === 'off') return false;
+  return undefined;
+}
+
+export function listStores({ visible } = {}) {
+  const stores = STORES.map(toStoreJSON);
+  if (visible === true) return stores.filter((store) => store.visible);
+  if (visible === false) return stores.filter((store) => !store.visible);
+  return stores;
 }
 
 export function getStoreById(id) {
@@ -146,6 +179,8 @@ export function toStoreJSON(store) {
     lineUrl: store.lineUrl || '',
     hoursLabel: store.hoursLabel || '',
     hours: store.hours || '',
+    posPaymentStep: store.posPaymentStep !== false,
+    visible: store.visible !== false,
   };
 }
 
