@@ -82,7 +82,7 @@ export async function getDashboard({ from, to, storeId } = {}) {
   const vips = listVips();
   const scopedStoreId =
     storeId == null || storeId === "" ? null : Number(storeId);
-  const stores = listStores().filter(
+  const stores = listStores({ visible: true }).filter(
     (store) => scopedStoreId == null || store.storeId === scopedStoreId
   );
   const baseVip = vips.find((vip) => isBaseVip(vip)) || vips[0];
