@@ -80,7 +80,7 @@ export async function getDashboard({ from, to } = {}) {
     toAt: zonedInstant(timeZone, tomorrow.year, tomorrow.month, tomorrow.day),
   };
   const vips = listVips();
-  const stores = listStores();
+  const stores = listStores({ visible: true });
   const baseVip = vips.find((vip) => isBaseVip(vip)) || vips[0];
   const tierIndex = new Map(vips.map((vip, index) => [vip.id, index]));
 
