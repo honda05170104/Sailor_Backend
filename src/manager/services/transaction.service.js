@@ -232,7 +232,7 @@ async function applyImportedPointDiscount(user, order, branchId, saleTime) {
   }
 }
 
-async function findOrCreateUser(order, mobileIndex) {
+async function findOrCreateUser(order, mobileIndex, registeredStore = null) {
   const user =
     mobileIndex.get(order.customerMobile) ||
     mobileIndex.get(order.customerMobile.replace(/^0/, ''));
@@ -244,6 +244,7 @@ async function findOrCreateUser(order, mobileIndex) {
       displayName: order.customerName || '',
       mobile: order.customerMobile,
       vip: (await defaultVip())._id,
+      registeredStore,
     });
     addToMobileIndex(mobileIndex, created);
     return { user: created, created: true };
@@ -383,7 +384,11 @@ export async function importOrderExport({
         }
       }
 
-      const { user, created } = await findOrCreateUser(order, mobileIndex);
+      const { user, created } = await findOrCreateUser(
+        order,
+        mobileIndex,
+        branch.storeId
+      );
       if (created) summary.createdUsers += 1;
 
       const transactionFields = { ...order };
