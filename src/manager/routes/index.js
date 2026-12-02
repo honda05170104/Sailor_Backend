@@ -109,12 +109,49 @@ router.get(
 router.get("/checkout/variants", managerAuth("canCreateOrders"), checkoutController.search);
 router.post("/checkout", managerAuth("canCreateOrders"), checkoutController.create);
 router.get(
+  "/products/overview",
+  managerAuth("canManageInventory"),
+  productController.overview
+);
+router.get(
   "/products/categories",
   managerAuth("canManageInventory"),
   productController.categories
 );
+router.get(
+  "/products/category-tree",
+  managerAuth("canManageInventory"),
+  productController.categoryTree
+);
+router.post(
+  "/products/category-tree",
+  managerAuth("canManageInventory"),
+  productController.replaceCategoryTree
+);
+router.post(
+  "/products/categories",
+  managerAuth("canManageInventory"),
+  productController.createCategory
+);
+router.post(
+  "/products/categories/:id",
+  managerAuth("canManageInventory"),
+  productController.updateCategory
+);
+router.post(
+  "/products/categories/:id/delete",
+  managerAuth("canManageInventory"),
+  productController.deleteCategory
+);
 router.get("/products", managerAuth("canManageInventory"), productController.list);
+router.post("/products", managerAuth("canManageInventory"), productController.create);
 router.get("/products/:id", managerAuth("canManageInventory"), productController.get);
+router.post("/products/:id", managerAuth("canManageInventory"), productController.update);
+router.post(
+  "/products/:id/delete",
+  managerAuth("canManageInventory"),
+  productController.remove
+);
 router.get(
   "/imported-orders",
   managerAuth("canViewImportedOrders"),

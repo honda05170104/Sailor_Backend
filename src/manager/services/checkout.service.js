@@ -12,6 +12,7 @@ import { getLifetimeSpend } from '../../services/vip.js';
 import { effectiveCouponStatus } from '../../services/coupons.js';
 import {
   addDays,
+  parseYmd,
   ymdFromParts,
   zonedInstant,
   zonedParts,
@@ -85,13 +86,27 @@ async function inTransaction(work) {
   }
 }
 
-export async function listTodayTransactions({ store } = {}) {
+export async function listTodayTransactions({ store, from, to } = {}) {
   const branch = requirePosStore(store);
   const timeZone = 'Asia/Taipei';
   const today = zonedParts(new Date(), timeZone);
-  const tomorrow = addDays(today, 1);
-  const fromAt = zonedInstant(timeZone, today.year, today.month, today.day);
-  const toAt = zonedInstant(timeZone, tomorrow.year, tomorrow.month, tomorrow.day);
+  const defaultDay = ymdFromParts(today);
+  const start = parseYmd(from || defaultDay);
+  const end = parseYmd(to || from || defaultDay);
+  if (!start) fail('from', '日期格式不正確');
+  if (!end) fail('to', '日期格式不正確');
+  const fromKey = ymdFromParts(start);
+  const toKey = ymdFromParts(end);
+  if (fromKey > toKey) fail('from', '開始日期不能晚於結束日期');
+
+  const endExclusive = addDays(end, 1);
+  const fromAt = zonedInstant(timeZone, start.year, start.month, start.day);
+  const toAt = zonedInstant(
+    timeZone,
+    endExclusive.year,
+    endExclusive.month,
+    endExclusive.day
+  );
   const transactions = await Transaction.find({
     branch: branch._id,
     $expr: {
@@ -102,12 +117,14 @@ export async function listTodayTransactions({ store } = {}) {
     },
   })
     .sort({ orderedAt: -1, createdAt: -1 })
-    .limit(200);
+    .limit(500);
 
   return {
     storeId: branch.storeId,
     storeName: branch.name,
-    date: ymdFromParts(today),
+    date: fromKey === toKey ? fromKey : `${fromKey} ~ ${toKey}`,
+    from: fromKey,
+    to: toKey,
     transactions: transactions.map((txn) => txn.toSafeJSON()),
   };
 }
