@@ -243,17 +243,33 @@ function renderMemberPets(pets) {
   }
 
   box.innerHTML = `<div class="pet-list">${list
-    .map(
-      (pet) => `<article class="pet-card">
-        <img class="pet-photo" src="${escapeHtml(pet.photoUrl)}" alt="" />
+    .map((pet) => {
+      const photos = Array.isArray(pet.photoUrls) && pet.photoUrls.length
+        ? pet.photoUrls
+        : pet.photoUrl
+          ? [pet.photoUrl]
+          : [];
+      const gallery = photos.length
+        ? `<div class="pet-photos">${photos
+            .map(
+              (url) =>
+                `<img class="pet-photo" src="${escapeHtml(url)}" alt="" />`
+            )
+            .join("")}</div>`
+        : `<div class="pet-photos"><span class="muted">無照片</span></div>`;
+      return `<article class="pet-card">
+        ${gallery}
         <div class="pet-meta">
           <strong>${escapeHtml(pet.name || "未命名")}</strong>
-          <span>${escapeHtml(pet.species || [pet.animal, pet.kind].filter(Boolean).join(" · ") || "—")}</span>
+          <span>${escapeHtml(
+            pet.species === "其他" && pet.speciesNote
+              ? `其他（${pet.speciesNote}）`
+              : pet.species || [pet.animal, pet.kind].filter(Boolean).join(" · ") || "—"
+          )}</span>
           <span>${escapeHtml(pet.birthday || "—")}</span>
-          <span>${pet.isPublic ? "公開" : "不公開"}</span>
         </div>
-      </article>`
-    )
+      </article>`;
+    })
     .join("")}</div>`;
 }
 

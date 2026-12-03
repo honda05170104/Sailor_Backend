@@ -18,6 +18,7 @@ let typeLabels = {
   join: "入會禮",
   upgrade: "升等禮",
   birthday: "生日禮",
+  pet: "寵物禮",
 };
 
 function couponOptionLabel(coupon) {

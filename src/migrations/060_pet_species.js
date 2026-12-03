@@ -1,4 +1,4 @@
-import { PET_SPECIES } from '../data/petSpecies.js';
+import { normalizePetSpecies } from '../data/petSpecies.js';
 
 export default {
   name: '060_pet_species',
@@ -13,7 +13,8 @@ export default {
     for (const doc of docs) {
       const kind = String(doc.kind || '').trim();
       const animal = String(doc.animal || '').trim();
-      const species = PET_SPECIES.has(kind) ? kind : PET_SPECIES.has(animal) ? animal : '其他';
+      const species =
+        normalizePetSpecies(kind) || normalizePetSpecies(animal) || '其他';
       await pets.updateOne(
         { _id: doc._id },
         { $set: { species }, $unset: { animal: '', kind: '' } }

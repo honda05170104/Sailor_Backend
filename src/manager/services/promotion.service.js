@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import Coupon from '../../models/Coupon.js';
+import Pet from '../../models/Pet.js';
 import Promotion, { PROMOTION_TYPES } from '../../models/Promotion.js';
 import PromotionClaim from '../../models/PromotionClaim.js';
 import Transaction from '../../models/Transaction.js';
@@ -16,6 +17,11 @@ import {
   requireVip,
   vipGiftPromotion,
 } from '../../data/vips.js';
+import {
+  FIRST_PET_GIFT,
+  PET_BIRTHDAY_GIFT,
+  petGiftPromotion,
+} from '../../data/petGifts.js';
 
 /** Taiwan local date parts for birthday matching. */
 function taiwanNowParts(date = new Date()) {
@@ -54,6 +60,8 @@ export async function listPromotions({ enabledOnly = false } = {}) {
     'upgrade-black': 2,
     'birthday-gold': 3,
     'birthday-black': 4,
+    [FIRST_PET_GIFT.key]: 5,
+    [PET_BIRTHDAY_GIFT.key]: 6,
   };
   promotions.sort(
     (a, b) => (order[a.key] ?? 99) - (order[b.key] ?? 99)
@@ -128,9 +136,10 @@ async function findEnabledByType(type) {
   return Promotion.findOne({ type, enabled: true }).populate('coupon');
 }
 
-/** VIP gift amount and copy come from src/data/vips.js, not the stored coupon. */
+/** Gift amount and copy come from src/data/vips.js / petGifts.js, not the stored coupon. */
 function couponForGift(promotion, coupon) {
-  const gift = vipGiftPromotion(promotion?.key);
+  const gift =
+    vipGiftPromotion(promotion?.key) || petGiftPromotion(promotion?.key);
   if (!gift) return coupon;
   return {
     _id: coupon._id,
@@ -195,6 +204,59 @@ export async function issueJoinGift(user) {
   const promotion = await findEnabledByType('join');
   if (!promotion) return null;
   return tryClaimAndIssue(user, promotion, `join:${promotion.key}`);
+}
+
+function isBlackVipUser(user) {
+  const vip = getVipById(user?.vip);
+  return String(vip?.slug || '').toLowerCase() === 'black';
+}
+
+/**
+ * First pet profile gift — black card only, once per member when the first pet is created.
+ * Extra pets do not issue another coupon; PromotionClaim also blocks re-claim after delete.
+ */
+export async function issueFirstPetGift(user) {
+  if (!isBlackVipUser(user)) return null;
+  const promotion = await Promotion.findOne({
+    key: FIRST_PET_GIFT.key,
+    type: 'pet',
+    enabled: true,
+  }).populate('coupon');
+  if (!promotion) return null;
+  return tryClaimAndIssue(user, promotion, `pet:${FIRST_PET_GIFT.key}`);
+}
+
+/**
+ * Annual first-pet birthday gift — black card only, once per calendar year.
+ * Issued on the 1st of the first pet's birthday month (Asia/Taipei).
+ */
+export async function issuePetBirthdayGift(user, { forceDayOne = true } = {}) {
+  if (!user?._id) return null;
+  if (!isBlackVipUser(user)) return null;
+
+  const now = taiwanNowParts();
+  if (forceDayOne && now.day !== '01') return null;
+
+  const firstPet = await Pet.findOne({ user: user._id }).sort({
+    createdAt: 1,
+    _id: 1,
+  });
+  if (!firstPet) return null;
+
+  const parts = parseBirthdayMonth(firstPet.birthday);
+  if (!parts || parts.month !== now.month) return null;
+
+  const promotion = await Promotion.findOne({
+    key: PET_BIRTHDAY_GIFT.key,
+    type: 'pet',
+    enabled: true,
+  }).populate('coupon');
+  if (!promotion) return null;
+  return tryClaimAndIssue(
+    user,
+    promotion,
+    `pet-birthday:${now.year}`
+  );
 }
 
 export function orderHasPosJoinGift(order) {
@@ -744,13 +806,14 @@ export async function issueBirthdayGift(user, { forceDayOne = true } = {}) {
 
 /**
  * Monthly agenda check (Asia/Taipei, 1st of month).
- * Birthday gifts issue only on the 1st of the birthday month.
+ * Member + first-pet birthday gifts issue only on the 1st of the birthday month.
  */
 export async function runDailyPromotionChecks() {
   const now = taiwanNowParts();
   const result = {
     date: `${now.year}-${now.month}-${now.day}`,
     birthday: { eligible: false, scanned: 0, issued: 0, skipped: 0 },
+    petBirthday: { eligible: false, scanned: 0, issued: 0, skipped: 0 },
   };
 
   if (now.day !== '01') {
@@ -758,6 +821,7 @@ export async function runDailyPromotionChecks() {
   }
 
   result.birthday.eligible = true;
+  result.petBirthday.eligible = true;
   const month = now.month;
   const goldVipId = getVipBySlug('gold')?.id;
   const blackVipId = getVipBySlug('black')?.id;
@@ -788,6 +852,47 @@ export async function runDailyPromotionChecks() {
     }
   }
 
+  const firstPets = await Pet.aggregate([
+    { $sort: { createdAt: 1, _id: 1 } },
+    {
+      $group: {
+        _id: '$user',
+        birthday: { $first: '$birthday' },
+      },
+    },
+    {
+      $match: {
+        birthday: { $regex: `-${month}-` },
+      },
+    },
+  ]);
+
+  result.petBirthday.scanned = firstPets.length;
+
+  for (const row of firstPets) {
+    const userId = row?._id;
+    if (!userId) {
+      result.petBirthday.skipped += 1;
+      continue;
+    }
+    try {
+      const user = await User.findById(userId).select('_id vip');
+      if (!user || !isBlackVipUser(user)) {
+        result.petBirthday.skipped += 1;
+        continue;
+      }
+      const issued = await issuePetBirthdayGift(user, { forceDayOne: true });
+      if (issued) result.petBirthday.issued += 1;
+      else result.petBirthday.skipped += 1;
+    } catch (error) {
+      result.petBirthday.skipped += 1;
+      console.error(
+        `Pet birthday gift failed for user ${userId}:`,
+        error?.message || error
+      );
+    }
+  }
+
   return result;
 }
 
@@ -797,6 +902,6 @@ export async function issuePendingPromotions(user, { isNew = false } = {}) {
     const join = await issueJoinGift(user);
     if (join) results.push(join);
   }
-  // Birthday gifts are issued by Agenda on the 1st of the birthday month.
+  // Member / pet birthday gifts are issued by Agenda on the 1st of the birthday month.
   return results;
 }

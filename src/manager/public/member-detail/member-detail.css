@@ -227,6 +227,14 @@
   align-items: center;
 }
 
+.pet-photos {
+  display: flex;
+  gap: 6px;
+  flex: none;
+  flex-wrap: wrap;
+  max-width: 210px;
+}
+
 .pet-photo {
   width: 64px;
   height: 64px;

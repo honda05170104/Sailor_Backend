@@ -1,33 +1,50 @@
-/** Animal groups and the species a member can pick for a pet. */
-export const PET_SPECIES_GROUPS = Object.freeze([
-  Object.freeze({
-    animal: '守宮',
-    species: Object.freeze(['豹紋守宮', '睫角守宮', '肥尾守宮', '冠頭守宮', '蓋勾亞守宮', '日行守宮']),
-  }),
-  Object.freeze({
-    animal: '蜥蜴',
-    species: Object.freeze(['鬃獅蜥', '綠鬣蜥', '藍舌蜥', '猴尾蜥', '草原巨蜥']),
-  }),
-  Object.freeze({
-    animal: '蛇',
-    species: Object.freeze(['玉米蛇', '球蟒', '王蛇']),
-  }),
-  Object.freeze({
-    animal: '龜',
-    species: Object.freeze(['蘇卡達象龜', '赫曼陸龜', '歐洲陸龜', '豹紋陸龜', '星龜', '亞達伯拉象龜']),
-  }),
-  Object.freeze({
-    animal: '變色龍',
-    species: Object.freeze(['高冠變色龍', '傑克森變色龍', '七彩變色龍']),
-  }),
-  Object.freeze({
-    animal: '兩棲',
-    species: Object.freeze(['角蛙', '樹蛙', '六角恐龍']),
-  }),
-  Object.freeze({
-    animal: '其他',
-    species: Object.freeze(['其他']),
-  }),
+/** Top-level pet categories a member can pick. */
+export const PET_SPECIES = Object.freeze([
+  '守宮',
+  '蜥蜴',
+  '蛇',
+  '龜',
+  '變色龍',
+  '兩棲',
+  '其他',
 ]);
 
-export const PET_SPECIES = new Set(PET_SPECIES_GROUPS.flatMap((group) => group.species));
+export const PET_SPECIES_SET = new Set(PET_SPECIES);
+
+/** Legacy detailed species → category (for migration / tolerance). */
+export const LEGACY_SPECIES_TO_CATEGORY = Object.freeze({
+  豹紋守宮: '守宮',
+  睫角守宮: '守宮',
+  肥尾守宮: '守宮',
+  冠頭守宮: '守宮',
+  蓋勾亞守宮: '守宮',
+  日行守宮: '守宮',
+  鬃獅蜥: '蜥蜴',
+  綠鬣蜥: '蜥蜴',
+  藍舌蜥: '蜥蜴',
+  猴尾蜥: '蜥蜴',
+  草原巨蜥: '蜥蜴',
+  玉米蛇: '蛇',
+  球蟒: '蛇',
+  王蛇: '蛇',
+  蘇卡達象龜: '龜',
+  赫曼陸龜: '龜',
+  歐洲陸龜: '龜',
+  豹紋陸龜: '龜',
+  星龜: '龜',
+  亞達伯拉象龜: '龜',
+  高冠變色龍: '變色龍',
+  傑克森變色龍: '變色龍',
+  七彩變色龍: '變色龍',
+  角蛙: '兩棲',
+  樹蛙: '兩棲',
+  六角恐龍: '兩棲',
+  其他: '其他',
+});
+
+export function normalizePetSpecies(value) {
+  const raw = String(value ?? '').trim();
+  if (!raw) return '';
+  if (PET_SPECIES_SET.has(raw)) return raw;
+  return LEGACY_SPECIES_TO_CATEGORY[raw] || '';
+}
