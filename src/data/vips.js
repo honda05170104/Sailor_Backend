@@ -95,7 +95,7 @@ export const POINT_YUAN = 1;
 
 /** Days after issue before a VIP gift coupon expires. */
 export const VIP_GIFT_EXPIRE_DAYS = {
-  join: 60,
+  join: 365,
   upgrade: 60,
   birthday: 30,
 };
