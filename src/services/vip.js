@@ -17,11 +17,7 @@ import {
   cashbackBonusMultiplier,
   vipForSpend,
 } from '../data/vips.js';
-import {
-  issueFirstPetGift,
-  issueUpgradeGift,
-} from '../manager/services/promotion.service.js';
-import Pet from '../models/Pet.js';
+import { issueUpgradeGift } from '../manager/services/promotion.service.js';
 import {
   DEFAULT_TRANSACTION_ORDER_STATUS,
   generateTxnNo,
@@ -418,7 +414,6 @@ export async function onVipUpgraded(user, { prevVip, nextVip } = {}) {
     prevVip: getVipById(prevVip) || prevVip || null,
     nextVip: getVipById(nextVip) || nextVip || null,
     upgradeGift: null,
-    firstPetGift: null,
   };
 
   try {
@@ -428,21 +423,6 @@ export async function onVipUpgraded(user, { prevVip, nextVip } = {}) {
       'onVipUpgraded: failed to issue upgrade gift:',
       error?.message || error
     );
-  }
-
-  // Black-card pet profile gift: if they already filled pets before upgrading.
-  if (String(results.nextVip?.slug || '').toLowerCase() === 'black') {
-    try {
-      const petCount = await Pet.countDocuments({ user: user._id });
-      if (petCount > 0) {
-        results.firstPetGift = await issueFirstPetGift(user);
-      }
-    } catch (error) {
-      console.error(
-        'onVipUpgraded: failed to issue first pet gift:',
-        error?.message || error
-      );
-    }
   }
 
   return results;

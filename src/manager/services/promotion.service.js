@@ -211,24 +211,27 @@ function isBlackVipUser(user) {
   return String(vip?.slug || '').toLowerCase() === 'black';
 }
 
+/** True when the pet profile has existed for at least one calendar year. */
+function isPetProfileOneYearOld(createdAt, now = new Date()) {
+  if (!createdAt) return false;
+  const created = new Date(createdAt);
+  if (Number.isNaN(created.getTime())) return false;
+  const due = new Date(created);
+  due.setFullYear(due.getFullYear() + 1);
+  return now.getTime() >= due.getTime();
+}
+
 /**
- * First pet profile gift — black card only, once per member when the first pet is created.
- * Extra pets do not issue another coupon; PromotionClaim also blocks re-claim after delete.
+ * @deprecated Immediate first-pet gift is disabled; kept for claim history only.
  */
-export async function issueFirstPetGift(user) {
-  if (!isBlackVipUser(user)) return null;
-  const promotion = await Promotion.findOne({
-    key: FIRST_PET_GIFT.key,
-    type: 'pet',
-    enabled: true,
-  }).populate('coupon');
-  if (!promotion) return null;
-  return tryClaimAndIssue(user, promotion, `pet:${FIRST_PET_GIFT.key}`);
+export async function issueFirstPetGift() {
+  return null;
 }
 
 /**
  * Annual first-pet birthday gift — black card only, once per calendar year.
- * Issued on the 1st of the first pet's birthday month (Asia/Taipei).
+ * Issued on the 1st of the first pet's birthday month (Asia/Taipei),
+ * only after the first pet has been registered for at least one year.
  */
 export async function issuePetBirthdayGift(user, { forceDayOne = true } = {}) {
   if (!user?._id) return null;
@@ -242,6 +245,7 @@ export async function issuePetBirthdayGift(user, { forceDayOne = true } = {}) {
     _id: 1,
   });
   if (!firstPet) return null;
+  if (!isPetProfileOneYearOld(firstPet.createdAt)) return null;
 
   const parts = parseBirthdayMonth(firstPet.birthday);
   if (!parts || parts.month !== now.month) return null;

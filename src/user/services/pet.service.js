@@ -4,7 +4,6 @@ import AppError from '../../utils/AppError.js';
 import { ErrorCode } from '../../constants/codes.js';
 import { uploadPetImageBuffer } from '../../utils/s3.js';
 import { normalizePetSpecies } from '../../data/petSpecies.js';
-import { issueFirstPetGift } from '../../manager/services/promotion.service.js';
 
 const NAME_MAX = 40;
 const SPECIES_NOTE_MAX = 40;
@@ -177,18 +176,7 @@ export async function createPet(user, payload = {}, files = []) {
     isPublic: false,
   });
 
-  const petCount = await Pet.countDocuments({ user: user._id });
-  if (petCount === 1) {
-    try {
-      await issueFirstPetGift(user);
-    } catch (error) {
-      console.error(
-        `First pet gift failed for user ${user._id}:`,
-        error?.message || error
-      );
-    }
-  }
-
+  // Pet birthday gift is issued by Agenda after the first pet is at least 1 year old.
   return { pet: pet.toSafeJSON() };
 }
 
