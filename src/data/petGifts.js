@@ -4,9 +4,9 @@ export const FIRST_PET_GIFT = {
   type: 'pet',
   amount: 100,
   expireDays: 60,
-  couponName: '寵物資料禮｜折抵 $100',
+  couponName: '寵物生日禮｜折抵 $100',
   couponDescription: '黑卡會員首次填寫我的寵物（含生日）即贈，每位限一次，無低消。',
-  promotionName: '寵物資料禮',
+  promotionName: '寵物生日禮',
   promotionDescription:
     '黑卡會員首次新增寵物並填寫生日時自動發放 100 元優惠券；可新增多隻寵物，僅第一隻發放。',
   couponId: '7a96b19f24ebb49b9046b706',
