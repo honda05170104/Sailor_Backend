@@ -20,7 +20,7 @@ const WEEKDAY_SHORT = {
 const VIP_DEFS = [
   {
     id: "6a96b19f24ebb49b9046b616",
-    name: "一般會員",
+    name: "船員卡",
     slug: "normal",
     rank: 1,
     minSpend: 0,
@@ -33,7 +33,7 @@ const VIP_DEFS = [
     /** Taipei weekdays (0=Sun … 6=Sat) when cashback points are multiplied. */
     cashbackBonusWeekdays: [4],
     cashbackBonusMultiplier: 2,
-    description: "註冊即為一般會員。",
+    description: "註冊即為船員卡會員。",
     /** Welcome coupon, issued once on join. */
     joinGift: 50,
     perks: [],
@@ -151,7 +151,7 @@ export function vipSpendLines(vip, lower = null) {
     lower && Number(lower.retainSpend) > 0
       ? Number(lower.retainSpend)
       : Number(vip.retainSpend);
-  lines.push(`會級期間未滿 ${formatMoney(floor)} 元，到期後退回一般會員`);
+  lines.push(`會級期間未滿 ${formatMoney(floor)} 元，到期後退回船員卡`);
   return lines;
 }
 
