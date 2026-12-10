@@ -13,8 +13,8 @@ const WEEKDAY_SHORT = {
 };
 
 /** Fixed VIP tiers — not stored in MongoDB. Keep ids stable for user.vip refs.
- *  singleSpend = one purchase that unlocks this tier.
- *  minSpend = rolling 1-year spend to reach this tier.
+ *  singleSpend = one purchase that unlocks this tier (pre-discount / positive item sum).
+ *  minSpend = rolling 1-year spend to reach this tier (same qualify amount).
  *  retainSpend = spend during the current membership year required to keep it.
  *  Member-facing spend copy is built from these numbers. */
 const VIP_DEFS = [

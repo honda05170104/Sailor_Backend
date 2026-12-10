@@ -52,6 +52,57 @@ export const NON_SPEND_TRANSACTION_SOURCES = [
   'VIP回饋', // legacy
 ];
 
+/**
+ * VIP 門檻金額：折扣前消費。
+ * POS 把「會員折／入會禮／寄杯折扣」等寫成負向品項；門市結帳則券／點數只扣 totalAmount。
+ * 升等／累積改加總品項正項小計，才不會因折扣後實付不足門檻而漏升。
+ * 沒有正項時退回 totalAmount（例如後台手動加點）。
+ */
+export function qualifySpendAmount(txn) {
+  let positive = 0;
+  for (const item of txn?.items || []) {
+    const sub = Number(item?.subtotal);
+    if (Number.isFinite(sub) && sub > 0) positive += sub;
+  }
+  if (positive > 0) return positive;
+  return Math.max(0, Number(txn?.totalAmount) || 0);
+}
+
+/** Mongo expression matching qualifySpendAmount(). */
+function qualifySpendAmountExpr() {
+  return {
+    $let: {
+      vars: {
+        positiveSum: {
+          $reduce: {
+            input: { $ifNull: ['$items', []] },
+            initialValue: 0,
+            in: {
+              $add: [
+                '$$value',
+                {
+                  $cond: [
+                    { $gt: [{ $ifNull: ['$$this.subtotal', 0] }, 0] },
+                    { $ifNull: ['$$this.subtotal', 0] },
+                    0,
+                  ],
+                },
+              ],
+            },
+          },
+        },
+      },
+      in: {
+        $cond: [
+          { $gt: ['$$positiveSum', 0] },
+          '$$positiveSum',
+          { $max: [0, { $ifNull: ['$totalAmount', 0] }] },
+        ],
+      },
+    },
+  };
+}
+
 export function vipToJSON(vip) {
   return toVipJSON(vip) || getVipById(vip);
 }
@@ -85,10 +136,11 @@ async function sumSpend(userId, { since = null, until = null, includePositiveAdj
 
   const rows = await Transaction.aggregate([
     { $match: match },
+    { $project: { amount: qualifySpendAmountExpr() } },
     {
       $group: {
         _id: null,
-        total: { $sum: '$totalAmount' },
+        total: { $sum: '$amount' },
       },
     },
   ]);
@@ -100,7 +152,7 @@ export async function getLifetimeSpend(userId, { until = null } = {}) {
   return sumSpend(userId, { until, includePositiveAdjustments: true });
 }
 
-/** Sum paid order totals for a user within the rolling VIP window. */
+/** Sum qualifying (pre-discount) order totals in the rolling VIP window. */
 export async function getYearSpend(userId, { now = new Date() } = {}) {
   return sumSpend(userId, {
     since: vipSpendSinceDate(now),
@@ -112,7 +164,7 @@ export async function getYearSpend(userId, { now = new Date() } = {}) {
  * VIP tier earned from rolling spend as of a point in time (txn day).
  * Used for cashback — no upgrade side-effects.
  */
-/** Largest single purchase in the rolling VIP window (or lifetime if no window). */
+/** Largest single qualifying (pre-discount) purchase in the rolling VIP window. */
 export async function getMaxSingleSpend(
   userId,
   { since = null, until = null } = {}
@@ -122,7 +174,6 @@ export async function getMaxSingleSpend(
   const match = {
     user: userOid,
     source: { $nin: NON_SPEND_TRANSACTION_SOURCES },
-    totalAmount: { $gt: 0 },
   };
   if (since || until) {
     const saleTime = { $ifNull: ['$orderedAt', '$createdAt'] };
@@ -134,10 +185,12 @@ export async function getMaxSingleSpend(
 
   const rows = await Transaction.aggregate([
     { $match: match },
+    { $project: { amount: qualifySpendAmountExpr() } },
+    { $match: { amount: { $gt: 0 } } },
     {
       $group: {
         _id: null,
-        max: { $max: '$totalAmount' },
+        max: { $max: '$amount' },
       },
     },
   ]);
