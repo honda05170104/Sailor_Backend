@@ -45,6 +45,37 @@ function metricCard(label, value, sub, tone) {
   </article>`;
 }
 
+function topOrderMeta(order) {
+  const parts = [
+    order.orderedAt || order.orderDate || "",
+    order.customerName || "",
+    order.customerMobile || "",
+  ].filter(Boolean);
+  return parts.join("｜") || "—";
+}
+
+function topOrderRow(order) {
+  return `<li class="top-order-row">
+    <span class="top-order-rank">${escapeHtml(order.rank)}</span>
+    <div class="top-order-main">
+      <p class="top-order-store">${escapeHtml(order.storeName || "分店")}</p>
+      <p class="top-order-meta">${escapeHtml(topOrderMeta(order))}</p>
+    </div>
+    <p class="top-order-amount">${escapeHtml(formatMoney(order.amount))}</p>
+  </li>`;
+}
+
+function topOrdersSection(orders) {
+  const list = Array.isArray(orders) ? orders : [];
+  const body = list.length
+    ? `<ol class="top-order-list">${list.map((order) => topOrderRow(order)).join("")}</ol>`
+    : '<p class="hint">本月尚無訂單</p>';
+  return `<section class="dash-section">
+      <h3>本月最大單</h3>
+      <article class="metric-card top-order-card">${body}</article>
+    </section>`;
+}
+
 function storeCard(store) {
   const peak = Math.max(...(store.tiers || []).map((tier) => Number(tier.count) || 0), 0);
   const tiers = (store.tiers || [])
@@ -91,6 +122,7 @@ function renderDashboard(data) {
         ${metricCard("本月營業額", escapeHtml(formatMoney(total?.revenue)), "所選月份", "pink")}
       </div>
     </section>
+    ${topOrdersSection(data.topOrders)}
     <section class="dash-section">
       <h3>分店細項</h3>
       <div class="store-grid">${stores.map((store) => storeCard(store)).join("")}</div>

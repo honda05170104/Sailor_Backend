@@ -1,9 +1,9 @@
 import User from "../../models/User.js";
 import ImportedOrder from "../../models/ImportedOrder.js";
 import OrderImport from "../../models/OrderImport.js";
-import { listStores } from "../../data/stores.js";
+import { getStoreById, listStores } from "../../data/stores.js";
 import { isBaseVip, listVips } from "../../data/vips.js";
-import { toNumber } from "../../services/orderImport.js";
+import { parseCustomerField, toNumber } from "../../services/orderImport.js";
 import { getTimes } from "./config.service.js";
 import AppError from "../../utils/AppError.js";
 import { ErrorCode } from "../../constants/codes.js";
@@ -33,6 +33,42 @@ function emptyTiers(vips) {
 
 function memberTotal(tiers) {
   return tiers.reduce((sum, tier) => sum + tier.count, 0);
+}
+
+function orderTime(orderNo, orderDate) {
+  const match = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})$/.exec(
+    String(orderNo || "").trim()
+  );
+  if (match) {
+    return `${match[1]}-${match[2]}-${match[3]} ${match[4]}:${match[5]}`;
+  }
+  return String(orderDate || "").trim();
+}
+
+function topOrders(importedOrders, importDateById, limit = 5) {
+  return importedOrders
+    .map((order) => {
+      const customer = parseCustomerField(order.customer);
+      const store = getStoreById(order.branch);
+      const orderDate = importDateById.get(String(order.import)) || "";
+      return {
+        id: String(order._id),
+        amount: toNumber(order.total),
+        storeName: storeShortName(store),
+        orderNo: String(order.orderNo || ""),
+        orderDate,
+        orderedAt: orderTime(order.orderNo, orderDate),
+        customerName: customer.name,
+        customerMobile: customer.mobile,
+        externalOrderId: String(order.externalOrderId || ""),
+      };
+    })
+    .sort((left, right) => {
+      if (right.amount !== left.amount) return right.amount - left.amount;
+      return String(right.orderNo).localeCompare(String(left.orderNo));
+    })
+    .slice(0, limit)
+    .map((order, index) => ({ ...order, rank: index + 1 }));
 }
 
 function requireYmd(value, field) {
@@ -86,7 +122,10 @@ export async function getDashboard({ from, to } = {}) {
 
   const importBatches = await OrderImport.find({
     orderDate: { $gte: range.from, $lte: range.to },
-  }).select("_id");
+  }).select("_id orderDate");
+  const importDateById = new Map(
+    importBatches.map((batch) => [String(batch._id), batch.orderDate || ""])
+  );
 
   const [memberRows, newMemberRows, todayMemberRows, importedOrders] = await Promise.all([
     User.aggregate([
@@ -110,7 +149,26 @@ export async function getDashboard({ from, to } = {}) {
       {
         $project: {
           branch: 1,
-          total: { $ifNull: [{ $arrayElemAt: ["$rows.總金額", 0] }, { $arrayElemAt: ["$rows.totalAmount", 0] }] },
+          import: 1,
+          externalOrderId: 1,
+          orderNo: {
+            $ifNull: [
+              { $arrayElemAt: ["$rows.訂單編號", 0] },
+              { $arrayElemAt: ["$rows.orderNo", 0] },
+            ],
+          },
+          customer: {
+            $ifNull: [
+              { $arrayElemAt: ["$rows.客戶", 0] },
+              { $arrayElemAt: ["$rows.customer", 0] },
+            ],
+          },
+          total: {
+            $ifNull: [
+              { $arrayElemAt: ["$rows.總金額", 0] },
+              { $arrayElemAt: ["$rows.totalAmount", 0] },
+            ],
+          },
         },
       },
     ]),
@@ -197,5 +255,6 @@ export async function getDashboard({ from, to } = {}) {
       newMembers: card.newMembers,
       todayNewMembers: card.todayNewMembers,
     })),
+    topOrders: topOrders(importedOrders, importDateById),
   };
 }
