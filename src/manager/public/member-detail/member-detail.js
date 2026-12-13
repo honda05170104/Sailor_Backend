@@ -645,9 +645,24 @@ memberEditForm.addEventListener("submit", async (event) => {
   }
 });
 
+function bindMemberBackLink() {
+  const back = document.querySelector(".page-head .back");
+  if (!back) return;
+  try {
+    const referrer = new URL(document.referrer);
+    if (referrer.origin === location.origin && referrer.pathname.replace(/\/+$/, "") === "/manager/dashboard") {
+      back.href = "/manager/dashboard";
+      back.textContent = "← 總覽";
+    }
+  } catch {
+    /* keep the default members list back link */
+  }
+}
+
 async function init() {
   const manager = await requireAuth();
   if (!manager) return;
+  bindMemberBackLink();
 
   const memberId = memberIdFromPath();
   if (!memberId) {

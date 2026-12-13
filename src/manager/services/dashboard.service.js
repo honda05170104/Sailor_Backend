@@ -1,9 +1,10 @@
 import User from "../../models/User.js";
 import ImportedOrder from "../../models/ImportedOrder.js";
 import OrderImport from "../../models/OrderImport.js";
+import Transaction from "../../models/Transaction.js";
 import { getStoreById, listStores } from "../../data/stores.js";
 import { isBaseVip, listVips } from "../../data/vips.js";
-import { parseCustomerField, toNumber } from "../../services/orderImport.js";
+import { normalizeMobile, parseCustomerField, toNumber } from "../../services/orderImport.js";
 import { getTimes } from "./config.service.js";
 import AppError from "../../utils/AppError.js";
 import { ErrorCode } from "../../constants/codes.js";
@@ -69,6 +70,79 @@ function topOrders(importedOrders, importDateById, limit = 5) {
     })
     .slice(0, limit)
     .map((order, index) => ({ ...order, rank: index + 1 }));
+}
+
+function mobileLookupKeys(mobile) {
+  const normalized = normalizeMobile(mobile);
+  if (!normalized) return [];
+  const keys = [normalized];
+  if (normalized.length === 10 && normalized.startsWith("09")) {
+    keys.push(normalized.slice(1));
+  }
+  return keys;
+}
+
+async function attachTopOrderMembers(orders) {
+  if (!orders.length) return orders;
+
+  const importedIds = orders.map((order) => order.id).filter(Boolean);
+  const externalIds = orders.map((order) => order.externalOrderId).filter(Boolean);
+  const txnFilter = [];
+  if (importedIds.length) txnFilter.push({ importedOrder: { $in: importedIds } });
+  if (externalIds.length) txnFilter.push({ externalOrderId: { $in: externalIds } });
+
+  const txns = txnFilter.length
+    ? await Transaction.find({
+        source: { $ne: "點數兌換" },
+        $or: txnFilter,
+      })
+        .select("user importedOrder externalOrderId")
+        .lean()
+    : [];
+
+  const txnByImported = new Map();
+  const txnByExternal = new Map();
+  for (const txn of txns) {
+    if (String(txn.externalOrderId || "").startsWith("points-")) continue;
+    if (txn.importedOrder) txnByImported.set(String(txn.importedOrder), txn);
+    if (txn.externalOrderId) txnByExternal.set(String(txn.externalOrderId), txn);
+  }
+
+  const userIds = [
+    ...new Set(txns.map((txn) => (txn.user ? String(txn.user) : "")).filter(Boolean)),
+  ];
+  const mobiles = [
+    ...new Set(orders.flatMap((order) => mobileLookupKeys(order.customerMobile))),
+  ];
+  const userFilter = [];
+  if (userIds.length) userFilter.push({ _id: { $in: userIds } });
+  if (mobiles.length) userFilter.push({ mobile: { $in: mobiles } });
+  const users = userFilter.length
+    ? await User.find({ $or: userFilter }).select("_id displayName mobile").lean()
+    : [];
+
+  const userById = new Map(users.map((user) => [String(user._id), user]));
+  const userByMobile = new Map();
+  for (const user of users) {
+    for (const key of mobileLookupKeys(user.mobile)) userByMobile.set(key, user);
+  }
+
+  return orders.map((order) => {
+    const txn =
+      txnByImported.get(order.id) || txnByExternal.get(order.externalOrderId);
+    const user =
+      (txn?.user && userById.get(String(txn.user))) ||
+      mobileLookupKeys(order.customerMobile)
+        .map((key) => userByMobile.get(key))
+        .find(Boolean) ||
+      null;
+    return {
+      ...order,
+      userId: user ? String(user._id) : "",
+      memberName: user?.displayName || "",
+      memberMobile: user?.mobile || "",
+    };
+  });
 }
 
 function requireYmd(value, field) {
@@ -255,6 +329,6 @@ export async function getDashboard({ from, to } = {}) {
       newMembers: card.newMembers,
       todayNewMembers: card.todayNewMembers,
     })),
-    topOrders: topOrders(importedOrders, importDateById),
+    topOrders: await attachTopOrderMembers(topOrders(importedOrders, importDateById)),
   };
 }

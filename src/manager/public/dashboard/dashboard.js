@@ -45,20 +45,32 @@ function metricCard(label, value, sub, tone) {
   </article>`;
 }
 
+function topOrderPerson(order) {
+  return order.memberName || order.customerName || (order.userId ? "會員" : "未對應會員");
+}
+
+function topOrderWhen(order) {
+  const text = String(order.orderedAt || order.orderDate || "");
+  const match = /^(\d{4})-(\d{2})-(\d{2})(?:\s+(\d{2}):(\d{2}))?/.exec(text);
+  if (!match) return text;
+  const day = `${Number(match[2])}/${Number(match[3])}`;
+  return match[4] ? `${day} ${match[4]}:${match[5]}` : day;
+}
+
 function topOrderMeta(order) {
-  const parts = [
-    order.orderedAt || order.orderDate || "",
-    order.customerName || "",
-    order.customerMobile || "",
-  ].filter(Boolean);
+  const parts = [order.storeName || "", topOrderWhen(order)].filter(Boolean);
   return parts.join("｜") || "—";
 }
 
 function topOrderRow(order) {
-  return `<li class="top-order-row">
+  const href = order.userId ? `/manager/members/${order.userId}` : "";
+  const clickable = href
+    ? ` class="top-order-row clickable" data-href="${escapeHtml(href)}" role="link" tabindex="0"`
+    : ' class="top-order-row"';
+  return `<li${clickable}>
     <span class="top-order-rank">${escapeHtml(order.rank)}</span>
     <div class="top-order-main">
-      <p class="top-order-store">${escapeHtml(order.storeName || "分店")}</p>
+      <p class="top-order-store">${escapeHtml(topOrderPerson(order))}</p>
       <p class="top-order-meta">${escapeHtml(topOrderMeta(order))}</p>
     </div>
     <p class="top-order-amount">${escapeHtml(formatMoney(order.amount))}</p>
@@ -70,8 +82,8 @@ function topOrdersSection(orders) {
   const body = list.length
     ? `<ol class="top-order-list">${list.map((order) => topOrderRow(order)).join("")}</ol>`
     : '<p class="hint">本月尚無訂單</p>';
-  return `<section class="dash-section">
-      <h3>本月最大單</h3>
+  return `<section class="dash-section top-order-section">
+      <h3>單筆排行</h3>
       <article class="metric-card top-order-card">${body}</article>
     </section>`;
 }
@@ -114,15 +126,17 @@ function renderDashboard(data) {
     return;
   }
 
-  board.innerHTML = `<section class="dash-section">
-      <h3>總統計</h3>
-      <div class="metric-grid">
-        ${metricCard("今日新增", escapeHtml(formatCount(total?.todayNewMembers)), "今天新註冊", "green")}
-        ${metricCard("總會員數", escapeHtml(formatCount(total?.memberTotal)), "目前全部會員", "blue")}
-        ${metricCard("本月營業額", escapeHtml(formatMoney(total?.revenue)), "所選月份", "pink")}
-      </div>
-    </section>
-    ${topOrdersSection(data.topOrders)}
+  board.innerHTML = `<div class="dash-overview">
+      <section class="dash-section">
+        <h3>總統計</h3>
+        <div class="metric-grid">
+          ${metricCard("今日新增", escapeHtml(formatCount(total?.todayNewMembers)), "今天新註冊", "green")}
+          ${metricCard("總會員數", escapeHtml(formatCount(total?.memberTotal)), "目前全部會員", "blue")}
+          ${metricCard("本月營業額", escapeHtml(formatMoney(total?.revenue)), "所選月份", "pink")}
+        </div>
+      </section>
+      ${topOrdersSection(data.topOrders)}
+    </div>
     <section class="dash-section">
       <h3>分店細項</h3>
       <div class="store-grid">${stores.map((store) => storeCard(store)).join("")}</div>
@@ -172,6 +186,10 @@ async function loadDashboard() {
   }
 }
 
+function openTopOrderMember(row) {
+  if (row?.dataset.href) location.href = row.dataset.href;
+}
+
 requireAuth().then((manager) => {
   if (!manager) return;
   monthInput.value = todayTaipei().slice(0, 7);
@@ -180,6 +198,16 @@ requireAuth().then((manager) => {
   });
   document.getElementById("dashboard-export").addEventListener("click", () => {
     exportReport();
+  });
+  board.addEventListener("click", (event) => {
+    openTopOrderMember(event.target.closest("[data-href]"));
+  });
+  board.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    const row = event.target.closest("[data-href]");
+    if (!row) return;
+    event.preventDefault();
+    openTopOrderMember(row);
   });
   loadDashboard();
 });
