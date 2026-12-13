@@ -34,17 +34,14 @@
   align-items: stretch;
 }
 
-.dash-overview {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 280px;
-  gap: 16px;
-  align-items: start;
-}
-
 .store-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
+}
+
+.top-order-section {
+  max-width: 280px;
 }
 
 .top-order-section h3 {
@@ -255,15 +252,11 @@
     grid-template-columns: 1fr 1fr;
   }
 
-  .dash-overview {
-    grid-template-columns: minmax(0, 1fr) 260px;
-  }
 }
 
 @media (max-width: 720px) {
   .metric-grid,
-  .store-grid,
-  .dash-overview {
+  .store-grid {
     grid-template-columns: 1fr;
   }
 
