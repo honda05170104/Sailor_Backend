@@ -325,13 +325,6 @@ function pointsAndDiscountSection(points, discount) {
   const breakdown = Array.isArray(dc.breakdown) ? dc.breakdown : [];
   const peakAmt = Math.max(...breakdown.map((item) => Number(item.amount) || 0), 0);
 
-  const manualText = [
-    pt.manualAdded > 0 ? `+${formatCount(pt.manualAdded)}` : "",
-    pt.manualDeducted > 0 ? `-${formatCount(pt.manualDeducted)}` : "",
-  ]
-    .filter(Boolean)
-    .join(" / ") || "0";
-
   const breakdownHtml = breakdown.length
     ? breakdown
         .map((item) => {
@@ -360,11 +353,7 @@ function pointsAndDiscountSection(points, discount) {
               <p class="points-stat-label">本月門市折抵</p>
               <p class="points-stat-val tone-pink">-${escapeHtml(formatCount(pt.redeemed))}</p>
             </div>
-            <div class="points-stat-item">
-              <p class="points-stat-label">後台手動調整</p>
-              <p class="points-stat-val">${escapeHtml(manualText)}</p>
-            </div>
-            <div class="points-stat-item">
+            <div class="points-stat-item is-wide">
               <p class="points-stat-label">目前未兌換總點數</p>
               <p class="points-stat-val tone-blue">${escapeHtml(formatCount(pt.unredeemedTotal))}</p>
             </div>
