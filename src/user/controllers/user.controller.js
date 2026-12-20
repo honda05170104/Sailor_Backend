@@ -23,7 +23,7 @@ export const logout = asyncHandler(async (req, res) => {
 });
 
 export const get = asyncHandler(async (req, res) => {
-  const data = await userService.getMe(req.user);
+  const data = await userService.getMe(req.user, { storeId: req.query.storeId });
   return success(res, data);
 });
 

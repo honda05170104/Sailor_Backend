@@ -252,7 +252,12 @@ export async function logout(user, token) {
   return null;
 }
 
-export async function getMe(user) {
+export async function getMe(user, { storeId } = {}) {
+  const registeredStore = parseStoreNumber(storeId);
+  if (user.registeredStore == null && registeredStore != null) {
+    user.registeredStore = registeredStore;
+    await user.save();
+  }
   await safeIssuePromotions(user);
   return {
     user: await presentUser(user),
