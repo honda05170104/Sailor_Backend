@@ -317,62 +317,28 @@ function dailyRevenueSection(series, todayDate) {
   });
 }
 
-function pointsAndDiscountSection(points, discount) {
-  if (!points && !discount) return "";
+function pointsSection(points) {
+  if (!points) return "";
   const pt = points || {};
-  const dc = discount || {};
-  const ratePct = `${((Number(dc.discountRate) || 0) * 100).toFixed(1)}%`;
-  const breakdown = Array.isArray(dc.breakdown) ? dc.breakdown : [];
-  const peakAmt = Math.max(...breakdown.map((item) => Number(item.amount) || 0), 0);
-
-  const breakdownHtml = breakdown.length
-    ? breakdown
-        .map((item) => {
-          const amt = Number(item.amount) || 0;
-          const width = amt > 0 ? Math.max(shareWidth(amt, peakAmt), 6) : 0;
-          return `<div class="discount-bar-row">
-            <span class="discount-bar-name" title="${escapeHtml(item.name)}">${escapeHtml(item.name)}</span>
-            <span class="bar-track"><span class="bar-fill bar-fill-pink" style="width:${width}%"></span></span>
-            <span class="discount-bar-val">${escapeHtml(formatMoney(amt))} <small>(${escapeHtml(formatCount(item.count))}筆)</small></span>
-          </div>`;
-        })
-        .join("")
-    : '<p class="hint">本月尚無折扣紀錄</p>';
 
   return `<section class="dash-section">
-      <h3>點數與折扣成本</h3>
-      <div class="analytics-grid">
-        <article class="metric-card">
-          <p class="metric-label">點數總覽</p>
-          <div class="points-stat-grid">
-            <div class="points-stat-item">
-              <p class="points-stat-label">本月回饋發放</p>
-              <p class="points-stat-val tone-green">+${escapeHtml(formatCount(pt.issued))}</p>
-            </div>
-            <div class="points-stat-item">
-              <p class="points-stat-label">本月門市折抵</p>
-              <p class="points-stat-val tone-pink">-${escapeHtml(formatCount(pt.redeemed))}</p>
-            </div>
-            <div class="points-stat-item is-wide">
-              <p class="points-stat-label">目前未兌換總點數</p>
-              <p class="points-stat-val tone-blue">${escapeHtml(formatCount(pt.unredeemedTotal))}</p>
-            </div>
+      <h3>點數總覽</h3>
+      <article class="metric-card">
+        <div class="points-stat-grid is-three">
+          <div class="points-stat-item">
+            <p class="points-stat-label">本月回饋發放</p>
+            <p class="points-stat-val tone-green">+${escapeHtml(formatCount(pt.issued))}</p>
           </div>
-        </article>
-        <article class="metric-card">
-          <div class="discount-head">
-            <div>
-              <p class="metric-label">折扣拆解</p>
-              <p class="discount-total">${escapeHtml(formatMoney(dc.totalDiscount))}</p>
-            </div>
-            <div class="discount-rate-box">
-              <span class="discount-rate-val">${escapeHtml(ratePct)}</span>
-              <span class="discount-rate-label">實質折扣率</span>
-            </div>
+          <div class="points-stat-item">
+            <p class="points-stat-label">本月門市折抵</p>
+            <p class="points-stat-val tone-pink">-${escapeHtml(formatCount(pt.redeemed))}</p>
           </div>
-          <div class="discount-bar-list">${breakdownHtml}</div>
-        </article>
-      </div>
+          <div class="points-stat-item">
+            <p class="points-stat-label">目前未兌換總點數</p>
+            <p class="points-stat-val tone-blue">${escapeHtml(formatCount(pt.unredeemedTotal))}</p>
+          </div>
+        </div>
+      </article>
     </section>`;
 }
 
@@ -463,7 +429,7 @@ function renderDashboard(data) {
     </section>
     ${dailyNewMembersSection(data.dailyNewMembers, data.date)}
     ${dailyRevenueSection(data.dailyRevenue, data.date)}
-    ${pointsAndDiscountSection(data.pointsSummary, data.discountSummary)}
+    ${pointsSection(data.pointsSummary)}
     ${couponAnalyticsSection(data.couponSummary)}
     <section class="dash-section">
       <h3>分店細項</h3>
