@@ -413,6 +413,39 @@ function couponAnalyticsSection(summary) {
     </section>`;
 }
 
+function petSection(summary) {
+  if (!summary) return "";
+  const speciesList = Array.isArray(summary.speciesBreakdown) ? summary.speciesBreakdown : [];
+  const chipsHtml = speciesList.length
+    ? `<div class="pet-species-list">${speciesList
+        .map(
+          (item) =>
+            `<span class="pet-species-chip">${escapeHtml(item.species)} <strong>${escapeHtml(formatCount(item.count))}</strong></span>`
+        )
+        .join("")}</div>`
+    : '<p class="hint">尚無寵物資料</p>';
+
+  return `<section class="dash-section">
+      <div class="daily-head">
+        <h3>寵物統計</h3>
+        <a class="pet-link-btn" href="/manager/members?hasPet=yes">查看填寫會員 →</a>
+      </div>
+      <article class="metric-card">
+        <div class="pet-stat-grid">
+          <div class="points-stat-item">
+            <p class="points-stat-label">填寫會員數</p>
+            <p class="points-stat-val tone-blue">${escapeHtml(formatCount(summary.memberCount))} <small>人</small></p>
+          </div>
+          <div class="points-stat-item">
+            <p class="points-stat-label">寵物總隻數</p>
+            <p class="points-stat-val tone-green">${escapeHtml(formatCount(summary.totalPets))} <small>隻</small></p>
+          </div>
+        </div>
+        ${chipsHtml}
+      </article>
+    </section>`;
+}
+
 function renderDashboard(data) {
   report = data;
   const total = data.total;
@@ -427,7 +460,6 @@ function renderDashboard(data) {
       <div class="metric-grid">
         ${metricCard("今日新增", escapeHtml(formatCount(total?.todayNewMembers)), "今天新註冊", "green")}
         ${metricCard("總會員數", escapeHtml(formatCount(total?.memberTotal)), "目前全部會員", "blue")}
-        ${metricCard("填寫寵物", escapeHtml(formatCount(total?.petMembers)), `共 ${formatCount(total?.totalPets)} 隻寵物（點擊查看）`, "amber", "/manager/members?hasPet=yes")}
         ${metricCard("本月營業額", escapeHtml(formatMoney(total?.revenue)), "所選月份", "pink")}
       </div>
     </section>
@@ -435,6 +467,7 @@ function renderDashboard(data) {
     ${dailyRevenueSection(data.dailyRevenue, data.date)}
     ${pointsSection(data.pointsSummary)}
     ${couponAnalyticsSection(data.couponSummary)}
+    ${petSection(data.petSummary)}
     <section class="dash-section">
       <h3>分店細項</h3>
       <div class="store-grid">${stores.map((store) => storeCard(store)).join("")}</div>

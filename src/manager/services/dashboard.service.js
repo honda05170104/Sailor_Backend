@@ -301,6 +301,7 @@ export async function getDashboard({ from, to } = {}) {
     couponRows,
     totalPets,
     petUserIds,
+    petSpeciesRows,
   ] = await Promise.all([
     User.aggregate([
       {
@@ -468,6 +469,10 @@ export async function getDashboard({ from, to } = {}) {
     ]),
     Pet.countDocuments({}),
     Pet.distinct("user"),
+    Pet.aggregate([
+      { $group: { _id: { $ifNull: ["$species", "未分類"] }, count: { $sum: 1 } } },
+      { $sort: { count: -1, _id: 1 } },
+    ]),
   ]);
 
   const salesByBranch = new Map();
@@ -653,6 +658,14 @@ export async function getDashboard({ from, to } = {}) {
     pointsSummary,
     discountSummary,
     couponSummary,
+    petSummary: {
+      memberCount: petUserIds.length,
+      totalPets,
+      speciesBreakdown: petSpeciesRows.map((row) => ({
+        species: String(row._id || "未分類").trim() || "未分類",
+        count: Number(row.count) || 0,
+      })),
+    },
     stores: storeCards.map((card) => ({
       id: card.id,
       storeId: card.storeId,

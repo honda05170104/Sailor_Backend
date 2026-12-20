@@ -65,7 +65,7 @@
 
 .metric-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
   align-items: stretch;
 }
@@ -619,6 +619,53 @@
   }
 }
 
+.pet-link-btn {
+  color: #3aa0ff;
+  font-size: 13px;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.pet-link-btn:hover {
+  text-decoration: underline;
+}
+
+.pet-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.pet-stat-grid .points-stat-val small {
+  font-size: 13px;
+  font-weight: 600;
+  color: #8b95a7;
+}
+
+.pet-species-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.pet-species-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #f1f5fa;
+  color: #5d6778;
+  font-size: 13px;
+}
+
+.pet-species-chip strong {
+  color: #2c3440;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
 .daily-point {
   cursor: pointer;
 }
@@ -973,6 +1020,53 @@
   .coupon-kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+.pet-link-btn {
+  color: #3aa0ff;
+  font-size: 13px;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.pet-link-btn:hover {
+  text-decoration: underline;
+}
+
+.pet-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.pet-stat-grid .points-stat-val small {
+  font-size: 13px;
+  font-weight: 600;
+  color: #8b95a7;
+}
+
+.pet-species-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.pet-species-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #f1f5fa;
+  color: #5d6778;
+  font-size: 13px;
+}
+
+.pet-species-chip strong {
+  color: #2c3440;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .daily-point {
