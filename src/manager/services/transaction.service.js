@@ -17,6 +17,7 @@ import { defaultVip, getLifetimeSpend } from '../../services/vip.js';
 import { redeemPosOrderGifts } from './promotion.service.js';
 import { requireStore } from '../../data/stores.js';
 import {
+  DEFAULT_TRANSACTION_ORDER_STATUS,
   normalizeOrderStatus,
   generateTxnNo,
   resolveOrderedAt,
