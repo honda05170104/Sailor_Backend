@@ -195,7 +195,7 @@ export async function authWithLine({ accessToken, storeId }) {
     if (!user.avatarUrl && profile.avatarUrl) {
       user.avatarUrl = profile.avatarUrl;
     }
-    if (user.registeredStore == null && registeredStore != null) {
+    if (registeredStore != null && user.registeredStore !== registeredStore) {
       user.registeredStore = registeredStore;
     }
     await user.save();
@@ -254,7 +254,7 @@ export async function logout(user, token) {
 
 export async function getMe(user, { storeId } = {}) {
   const registeredStore = parseStoreNumber(storeId);
-  if (user.registeredStore == null && registeredStore != null) {
+  if (registeredStore != null && user.registeredStore !== registeredStore) {
     user.registeredStore = registeredStore;
     await user.save();
   }
