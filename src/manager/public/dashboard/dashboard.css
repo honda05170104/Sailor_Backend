@@ -632,8 +632,9 @@
 
 .pet-stat-grid {
   display: grid;
-  grid-template-columns: minmax(180px, 280px);
-  gap: 12px;
+  grid-template-columns: 200px minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
 }
 
 .pet-stat-grid .points-stat-val small {
@@ -646,7 +647,13 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 14px;
+  margin-top: 0;
+}
+
+@media (max-width: 720px) {
+  .pet-stat-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .pet-species-chip {
@@ -1035,8 +1042,9 @@
 
 .pet-stat-grid {
   display: grid;
-  grid-template-columns: minmax(180px, 280px);
-  gap: 12px;
+  grid-template-columns: 200px minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
 }
 
 .pet-stat-grid .points-stat-val small {
@@ -1049,7 +1057,13 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 14px;
+  margin-top: 0;
+}
+
+@media (max-width: 720px) {
+  .pet-stat-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .pet-species-chip {

@@ -436,8 +436,8 @@ function petSection(summary) {
             <p class="points-stat-label">填寫會員數</p>
             <p class="points-stat-val tone-blue">${escapeHtml(formatCount(summary.memberCount))} <small>人</small></p>
           </div>
+          ${chipsHtml}
         </div>
-        ${chipsHtml}
       </article>
     </section>`;
 }
