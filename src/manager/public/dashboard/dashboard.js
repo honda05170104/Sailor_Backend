@@ -248,34 +248,64 @@ function renderDashboard(data) {
     ${topOrdersSection(data.topOrders)}`;
 }
 
-function csvCell(value) {
-  const text = String(value ?? "");
-  if (/[",\n]/.test(text)) return `"${text.replaceAll('"', '""')}"`;
-  return text;
-}
-
-function exportReport() {
+async function exportReport() {
   if (!report) {
     showToast("請先載入總覽", "error");
     return;
   }
-  const tiers = report.total?.tiers || report.stores?.[0]?.tiers || [];
-  const headers = ["分店", "累積營業額", ...tiers.map((tier) => tier.name || "會員"), "合計", "新增人數", "今日新增客人"];
-  const rows = [report.total, ...(report.stores || [])].filter(Boolean).map((card) => [
-    card.name,
-    Math.round(Number(card.revenue) || 0),
-    ...(card.tiers || []).map((tier) => Number(tier.count) || 0),
-    Number(card.memberTotal) || 0,
-    Number(card.newMembers) || 0,
-    Number(card.todayNewMembers) || 0,
-  ]);
-  const csv = [headers, ...rows].map((row) => row.map(csvCell).join(",")).join("\n");
-  const blob = new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8" });
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(blob);
-  link.download = `總覽-${(report.from || "").slice(0, 7)}.csv`;
-  link.click();
-  URL.revokeObjectURL(link.href);
+  if (typeof window.html2canvas !== "function" || !window.jspdf?.jsPDF) {
+    showToast("PDF 工具載入中，請稍後再試", "error");
+    return;
+  }
+
+  const exportBtn = document.getElementById("dashboard-export");
+  const mainEl = document.querySelector(".dashboard-main");
+  const titleEl = mainEl?.querySelector(".page-head h2");
+  const monthLabel = (report.from || monthInput.value || "").slice(0, 7);
+  const originalBtnText = exportBtn ? exportBtn.textContent : "";
+  const originalTitle = titleEl ? titleEl.textContent : "";
+
+  if (exportBtn) {
+    exportBtn.disabled = true;
+    exportBtn.textContent = "產生 PDF 中…";
+  }
+
+  try {
+    if (titleEl && monthLabel) titleEl.textContent = `總覽（${monthLabel}）`;
+    mainEl?.classList.add("is-exporting");
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+    const canvas = await window.html2canvas(mainEl, {
+      scale: 2,
+      useCORS: true,
+      backgroundColor: "#f4f7fb",
+      windowWidth: Math.max(mainEl.scrollWidth, 1200),
+    });
+
+    const imgData = canvas.toDataURL("image/png");
+    const { jsPDF } = window.jspdf;
+    const pdfWidth = canvas.width / 2;
+    const pdfHeight = canvas.height / 2;
+    const orientation = pdfWidth >= pdfHeight ? "landscape" : "portrait";
+    const pdf = new jsPDF({
+      orientation,
+      unit: "px",
+      format: [pdfWidth, pdfHeight],
+      hotfixes: ["px_scaling"],
+    });
+    pdf.addImage(imgData, "PNG", 0, 0, pdfWidth, pdfHeight, undefined, "FAST");
+    pdf.save(`總覽-${monthLabel || todayTaipei().slice(0, 7)}.pdf`);
+    showToast("已匯出 PDF");
+  } catch (error) {
+    showToast(error?.message || "匯出 PDF 失敗", "error");
+  } finally {
+    mainEl?.classList.remove("is-exporting");
+    if (titleEl) titleEl.textContent = originalTitle;
+    if (exportBtn) {
+      exportBtn.disabled = false;
+      exportBtn.textContent = originalBtnText || "匯出報表";
+    }
+  }
 }
 
 async function loadDashboard() {

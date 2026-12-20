@@ -2,6 +2,14 @@
   background: #f4f7fb;
 }
 
+.dashboard-main.is-exporting .dashboard-tools {
+  display: none;
+}
+
+.dashboard-main.is-exporting .daily-chart-scroll {
+  overflow: visible;
+}
+
 .dashboard-tools {
   display: flex;
   align-items: center;
