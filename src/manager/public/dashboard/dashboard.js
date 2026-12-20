@@ -117,6 +117,54 @@ function storeCard(store) {
   </article>`;
 }
 
+function dailyNewMembersSection(series, todayDate) {
+  const list = Array.isArray(series) ? series : [];
+  if (!list.length) return "";
+
+  const total = list.reduce((sum, item) => sum + (Number(item.count) || 0), 0);
+  const peak = Math.max(...list.map((item) => Number(item.count) || 0), 0);
+  const elapsedDays = list.filter((item) => !todayDate || item.date <= todayDate).length || list.length;
+  const avg = elapsedDays > 0 ? (total / elapsedDays).toFixed(1) : "0.0";
+
+  const bars = list
+    .map((item) => {
+      const count = Number(item.count) || 0;
+      const dayNum = Number(String(item.date || "").slice(8, 10)) || "";
+      const md = String(item.date || "").slice(5).replace("-", "/");
+      const isToday = todayDate && item.date === todayDate;
+      const isFuture = todayDate && item.date > todayDate;
+      const heightPct = peak > 0 && count > 0 ? Math.max((count / peak) * 100, 6) : 0;
+      const cls = [
+        "daily-bar-col",
+        isToday ? "is-today" : "",
+        isFuture ? "is-future" : "",
+        count === 0 ? "is-zero" : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
+      return `<div class="${cls}" title="${escapeHtml(`${md}：新增 ${formatCount(count)} 人`)}">
+        <span class="daily-bar-val">${count > 0 ? escapeHtml(formatCount(count)) : ""}</span>
+        <div class="daily-bar-track">
+          <span class="daily-bar-fill" style="height:${heightPct}%"></span>
+        </div>
+        <span class="daily-bar-day">${escapeHtml(dayNum)}</span>
+      </div>`;
+    })
+    .join("");
+
+  return `<section class="dash-section">
+      <div class="daily-head">
+        <h3>每日新增人數</h3>
+        <p class="daily-summary">本月共 <strong>${escapeHtml(formatCount(total))}</strong> 人｜日均 <strong>${escapeHtml(avg)}</strong> 人｜單日最高 <strong>${escapeHtml(formatCount(peak))}</strong> 人</p>
+      </div>
+      <article class="metric-card daily-chart-card">
+        <div class="daily-chart-scroll">
+          <div class="daily-chart">${bars}</div>
+        </div>
+      </article>
+    </section>`;
+}
+
 function renderDashboard(data) {
   report = data;
   const total = data.total;
@@ -134,6 +182,7 @@ function renderDashboard(data) {
         ${metricCard("本月營業額", escapeHtml(formatMoney(total?.revenue)), "所選月份", "pink")}
       </div>
     </section>
+    ${dailyNewMembersSection(data.dailyNewMembers, data.date)}
     <section class="dash-section">
       <h3>分店細項</h3>
       <div class="store-grid">${stores.map((store) => storeCard(store)).join("")}</div>

@@ -179,6 +179,23 @@ function resolveRange(timeZone, from, to) {
   };
 }
 
+function buildDailySeries(fromYmd, toYmd, countsByDate) {
+  const start = parseYmd(fromYmd);
+  const end = parseYmd(toYmd);
+  if (!start || !end) return [];
+  const series = [];
+  let cursor = start;
+  while (ymdFromParts(cursor) <= toYmd) {
+    const date = ymdFromParts(cursor);
+    series.push({
+      date,
+      count: countsByDate.get(date) || 0,
+    });
+    cursor = addDays(cursor, 1);
+  }
+  return series;
+}
+
 export async function getDashboard({ from, to } = {}) {
   const times = await getTimes();
   const timeZone = times.timezone || "Asia/Taipei";
@@ -201,7 +218,7 @@ export async function getDashboard({ from, to } = {}) {
     importBatches.map((batch) => [String(batch._id), batch.orderDate || ""])
   );
 
-  const [memberRows, newMemberRows, todayMemberRows, importedOrders] = await Promise.all([
+  const [memberRows, newMemberRows, todayMemberRows, dailyMemberRows, importedOrders] = await Promise.all([
     User.aggregate([
       {
         $group: {
@@ -217,6 +234,21 @@ export async function getDashboard({ from, to } = {}) {
     User.aggregate([
       { $match: { createdAt: { $gte: todayRange.fromAt, $lt: todayRange.toAt } } },
       { $group: { _id: "$registeredStore", count: { $sum: 1 } } },
+    ]),
+    User.aggregate([
+      { $match: { createdAt: { $gte: range.fromAt, $lt: range.toAt } } },
+      {
+        $group: {
+          _id: {
+            $dateToString: {
+              format: "%Y-%m-%d",
+              date: "$createdAt",
+              timezone: timeZone,
+            },
+          },
+          count: { $sum: 1 },
+        },
+      },
     ]),
     ImportedOrder.aggregate([
       { $match: { import: { $in: importBatches.map((batch) => batch._id) } } },
@@ -300,6 +332,11 @@ export async function getDashboard({ from, to } = {}) {
     if (!cardByStoreId.has(storeId)) unassignedTodayNewMembers += count;
   }
 
+  const dailyCountsByDate = new Map(
+    dailyMemberRows.map((row) => [String(row._id || ""), Number(row.count) || 0])
+  );
+  const dailyNewMembers = buildDailySeries(range.from, range.to, dailyCountsByDate);
+
   let totalRevenue = 0;
   for (const amount of salesByBranch.values()) totalRevenue += amount;
 
@@ -319,6 +356,7 @@ export async function getDashboard({ from, to } = {}) {
       unassignedNewMembers,
       unassignedTodayNewMembers,
     },
+    dailyNewMembers,
     stores: storeCards.map((card) => ({
       id: card.id,
       storeId: card.storeId,
