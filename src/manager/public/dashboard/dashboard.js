@@ -442,6 +442,10 @@ function petSection(summary) {
     </section>`;
 }
 
+function formatPercent(value) {
+  return `${((Number(value) || 0) * 100).toFixed(1)}%`;
+}
+
 function customerMixSection(mix) {
   if (!mix) return "";
   const nc = mix.newCustomer || {};
