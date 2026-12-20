@@ -436,10 +436,6 @@ function petSection(summary) {
             <p class="points-stat-label">填寫會員數</p>
             <p class="points-stat-val tone-blue">${escapeHtml(formatCount(summary.memberCount))} <small>人</small></p>
           </div>
-          <div class="points-stat-item">
-            <p class="points-stat-label">寵物總隻數</p>
-            <p class="points-stat-val tone-green">${escapeHtml(formatCount(summary.totalPets))} <small>隻</small></p>
-          </div>
         </div>
         ${chipsHtml}
       </article>
