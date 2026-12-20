@@ -456,8 +456,6 @@ function customerMixSection(mix) {
 
   const newPct = (Number(nc.memberShare) || 0) * 100;
   const retPct = (Number(rc.memberShare) || 0) * 100;
-  const newRevPct = (Number(nc.memberRevenueShare) || 0) * 100;
-  const retRevPct = (Number(rc.memberRevenueShare) || 0) * 100;
 
   return `<section class="dash-section">
       <div class="daily-head">
@@ -470,22 +468,12 @@ function customerMixSection(mix) {
         <div class="customer-mix-bars">
           <div class="mix-bar-group">
             <div class="mix-bar-head">
-              <span>消費人數比例</span>
+              <span>新舊客比例</span>
               <span>新客 <strong>${escapeHtml(formatPercent(nc.memberShare))}</strong> ・ 舊客 <strong>${escapeHtml(formatPercent(rc.memberShare))}</strong></span>
             </div>
-            <div class="mix-bar-track" role="img" aria-label="消費人數比例">
+            <div class="mix-bar-track" role="img" aria-label="新舊客比例">
               <span class="mix-seg mix-seg-new" style="width:${newPct.toFixed(1)}%"></span>
               <span class="mix-seg mix-seg-ret" style="width:${retPct.toFixed(1)}%"></span>
-            </div>
-          </div>
-          <div class="mix-bar-group">
-            <div class="mix-bar-head">
-              <span>營業額佔比</span>
-              <span>新客 <strong>${escapeHtml(formatPercent(nc.memberRevenueShare))}</strong> ・ 舊客 <strong>${escapeHtml(formatPercent(rc.memberRevenueShare))}</strong></span>
-            </div>
-            <div class="mix-bar-track" role="img" aria-label="營業額佔比">
-              <span class="mix-seg mix-seg-new" style="width:${newRevPct.toFixed(1)}%"></span>
-              <span class="mix-seg mix-seg-ret" style="width:${retRevPct.toFixed(1)}%"></span>
             </div>
           </div>
         </div>
