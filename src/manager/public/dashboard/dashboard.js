@@ -127,12 +127,13 @@ function dailyNewMembersSection(series, todayDate) {
   const avg = elapsedDays > 0 ? (total / elapsedDays).toFixed(1) : "0.0";
 
   const width = 920;
-  const height = 220;
-  const pad = { top: 28, right: 20, bottom: 30, left: 36 };
+  const height = 238;
+  const pad = { top: 28, right: 20, bottom: 46, left: 36 };
   const plotW = width - pad.left - pad.right;
   const plotH = height - pad.top - pad.bottom;
   const yMax = Math.max(peak, 4);
   const stepX = list.length > 1 ? plotW / (list.length - 1) : 0;
+  const weekdays = ["日", "一", "二", "三", "四", "五", "六"];
 
   const points = list.map((item, idx) => {
     const count = Number(item.count) || 0;
@@ -140,9 +141,12 @@ function dailyNewMembersSection(series, todayDate) {
     const y = pad.top + plotH - (count / yMax) * plotH;
     const dayNum = Number(String(item.date || "").slice(8, 10)) || "";
     const md = String(item.date || "").slice(5).replace("-", "/");
+    const wdIndex = new Date(`${item.date}T00:00:00+08:00`).getDay();
+    const weekday = Number.isInteger(wdIndex) ? weekdays[wdIndex] : "";
+    const isWeekend = wdIndex === 0 || wdIndex === 6;
     const isToday = Boolean(todayDate && item.date === todayDate);
     const isFuture = Boolean(todayDate && item.date > todayDate);
-    return { x, y, count, dayNum, md, isToday, isFuture };
+    return { x, y, count, dayNum, md, weekday, isWeekend, isToday, isFuture };
   });
 
   const activePoints = points.filter((p) => !p.isFuture);
@@ -164,10 +168,21 @@ function dailyNewMembersSection(series, todayDate) {
   });
 
   const xLabels = points.map((p) => {
-    const cls = ["daily-axis-x", p.isToday ? "is-today" : "", p.isFuture ? "is-future" : ""]
+    const dayCls = ["daily-axis-x", p.isToday ? "is-today" : "", p.isFuture ? "is-future" : ""]
       .filter(Boolean)
       .join(" ");
-    return `<text x="${p.x.toFixed(1)}" y="${height - 8}" text-anchor="middle" class="${cls}">${escapeHtml(p.dayNum)}</text>`;
+    const wdCls = [
+      "daily-axis-wd",
+      p.isToday ? "is-today" : "",
+      p.isFuture ? "is-future" : "",
+      p.isWeekend ? "is-weekend" : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+    return `<g>
+      <text x="${p.x.toFixed(1)}" y="${height - 22}" text-anchor="middle" class="${dayCls}">${escapeHtml(p.dayNum)}</text>
+      <text x="${p.x.toFixed(1)}" y="${height - 7}" text-anchor="middle" class="${wdCls}">${escapeHtml(p.weekday)}</text>
+    </g>`;
   });
 
   const dots = activePoints.map((p) => {
@@ -176,7 +191,7 @@ function dailyNewMembersSection(series, todayDate) {
       ? `<text x="${p.x.toFixed(1)}" y="${(p.y - 9).toFixed(1)}" text-anchor="middle" class="daily-point-val">${escapeHtml(formatCount(p.count))}</text>`
       : "";
     return `<g class="${cls}">
-      <title>${escapeHtml(`${p.md}：新增 ${formatCount(p.count)} 人`)}</title>
+      <title>${escapeHtml(`${p.md}（${p.weekday}）：新增 ${formatCount(p.count)} 人`)}</title>
       <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="10" class="daily-point-hit" />
       <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${p.isToday ? 5 : 3.8}" class="daily-point-dot" />
       ${valLabel}

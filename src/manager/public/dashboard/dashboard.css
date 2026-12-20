@@ -308,6 +308,24 @@
   fill: #c2cad6;
 }
 
+.daily-axis-wd {
+  fill: #a2acb9;
+  font-size: 10px;
+}
+
+.daily-axis-wd.is-weekend {
+  fill: #f27b9b;
+}
+
+.daily-axis-wd.is-today {
+  fill: #1f7ee8;
+  font-weight: 700;
+}
+
+.daily-axis-wd.is-future {
+  fill: #d0d6e0;
+}
+
 .daily-line-path {
   fill: none;
   stroke: #2fce7e;
@@ -411,6 +429,24 @@
 
 .daily-axis-x.is-future {
   fill: #c2cad6;
+}
+
+.daily-axis-wd {
+  fill: #a2acb9;
+  font-size: 10px;
+}
+
+.daily-axis-wd.is-weekend {
+  fill: #f27b9b;
+}
+
+.daily-axis-wd.is-today {
+  fill: #1f7ee8;
+  font-weight: 700;
+}
+
+.daily-axis-wd.is-future {
+  fill: #d0d6e0;
 }
 
 .daily-line-path {
