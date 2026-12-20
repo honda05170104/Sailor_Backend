@@ -281,9 +281,14 @@ export async function getDashboard({ from, to } = {}) {
   const baseVip = vips.find((vip) => isBaseVip(vip)) || vips[0];
   const tierIndex = new Map(vips.map((vip, index) => [vip.id, index]));
 
-  const importBatches = await OrderImport.find({
-    orderDate: { $gte: range.from, $lte: range.to },
-  }).select("_id orderDate");
+  const [importBatches, prevImportBatches] = await Promise.all([
+    OrderImport.find({
+      orderDate: { $gte: range.from, $lte: range.to },
+    }).select("_id orderDate"),
+    OrderImport.find({
+      orderDate: { $lt: range.from },
+    }).select("_id"),
+  ]);
   const importDateById = new Map(
     importBatches.map((batch) => [String(batch._id), batch.orderDate || ""])
   );
@@ -299,6 +304,7 @@ export async function getDashboard({ from, to } = {}) {
     todayMemberRows,
     dailyMemberRows,
     importedOrders,
+    prevCustomerOrders,
     unredeemedPointsRows,
     pointTxnRows,
     couponRows,
@@ -391,6 +397,21 @@ export async function getDashboard({ from, to } = {}) {
         },
       },
     ]),
+    prevImportBatches.length
+      ? ImportedOrder.aggregate([
+          { $match: { import: { $in: prevImportBatches.map((batch) => batch._id) } } },
+          {
+            $project: {
+              customer: {
+                $ifNull: [
+                  { $arrayElemAt: ["$rows.客戶", 0] },
+                  { $arrayElemAt: ["$rows.customer", 0] },
+                ],
+              },
+            },
+          },
+        ])
+      : Promise.resolve([]),
     User.aggregate([
       {
         $group: {
@@ -654,6 +675,73 @@ export async function getDashboard({ from, to } = {}) {
   let totalRevenue = 0;
   for (const amount of salesByBranch.values()) totalRevenue += amount;
 
+  const prevMobiles = new Set();
+  for (const order of prevCustomerOrders) {
+    const mobile = normalizeMobile(parseCustomerField(order.customer).mobile);
+    if (mobile) prevMobiles.add(mobile);
+  }
+  const newCustomerMobiles = new Set();
+  const returningCustomerMobiles = new Set();
+  let newCustomerOrders = 0;
+  let newCustomerRevenue = 0;
+  let returningCustomerOrders = 0;
+  let returningCustomerRevenue = 0;
+  let walkInOrders = 0;
+  let walkInRevenue = 0;
+
+  for (const order of importedOrders) {
+    const mobile = normalizeMobile(parseCustomerField(order.customer).mobile);
+    const amount = toNumber(order.total);
+    if (!mobile) {
+      walkInOrders += 1;
+      walkInRevenue += amount;
+    } else if (prevMobiles.has(mobile)) {
+      returningCustomerMobiles.add(mobile);
+      returningCustomerOrders += 1;
+      returningCustomerRevenue += amount;
+    } else {
+      newCustomerMobiles.add(mobile);
+      newCustomerOrders += 1;
+      newCustomerRevenue += amount;
+    }
+  }
+
+  const newCount = newCustomerMobiles.size;
+  const returningCount = returningCustomerMobiles.size;
+  const totalIdentifiedMembers = newCount + returningCount;
+  const memberRevenue = newCustomerRevenue + returningCustomerRevenue;
+  const grandRevenue = memberRevenue + walkInRevenue;
+  const customerMix = {
+    totalMembers: totalIdentifiedMembers,
+    newCustomer: {
+      count: newCount,
+      memberShare: totalIdentifiedMembers > 0 ? newCount / totalIdentifiedMembers : 0,
+      orders: newCustomerOrders,
+      revenue: Math.round(newCustomerRevenue),
+      memberRevenueShare: memberRevenue > 0 ? newCustomerRevenue / memberRevenue : 0,
+      totalRevenueShare: grandRevenue > 0 ? newCustomerRevenue / grandRevenue : 0,
+      avgOrderValue: newCustomerOrders > 0 ? Math.round(newCustomerRevenue / newCustomerOrders) : 0,
+    },
+    returningCustomer: {
+      count: returningCount,
+      memberShare: totalIdentifiedMembers > 0 ? returningCount / totalIdentifiedMembers : 0,
+      orders: returningCustomerOrders,
+      revenue: Math.round(returningCustomerRevenue),
+      memberRevenueShare: memberRevenue > 0 ? returningCustomerRevenue / memberRevenue : 0,
+      totalRevenueShare: grandRevenue > 0 ? returningCustomerRevenue / grandRevenue : 0,
+      avgOrderValue:
+        returningCustomerOrders > 0
+          ? Math.round(returningCustomerRevenue / returningCustomerOrders)
+          : 0,
+    },
+    walkIn: {
+      orders: walkInOrders,
+      revenue: Math.round(walkInRevenue),
+      totalRevenueShare: grandRevenue > 0 ? walkInRevenue / grandRevenue : 0,
+      avgOrderValue: walkInOrders > 0 ? Math.round(walkInRevenue / walkInOrders) : 0,
+    },
+  };
+
   return {
     date: ymdFromParts(today),
     from: range.from,
@@ -674,6 +762,7 @@ export async function getDashboard({ from, to } = {}) {
     },
     dailyNewMembers,
     dailyRevenue,
+    customerMix,
     pointsSummary,
     discountSummary,
     couponSummary,

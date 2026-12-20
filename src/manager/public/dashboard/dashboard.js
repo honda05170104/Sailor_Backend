@@ -442,6 +442,73 @@ function petSection(summary) {
     </section>`;
 }
 
+function customerMixSection(mix) {
+  if (!mix) return "";
+  const nc = mix.newCustomer || {};
+  const rc = mix.returningCustomer || {};
+  const wi = mix.walkIn || {};
+  const totalMembers = Number(mix.totalMembers) || 0;
+  const totalOrders = (Number(nc.orders) || 0) + (Number(rc.orders) || 0) + (Number(wi.orders) || 0);
+  if (!totalMembers && !totalOrders) return "";
+
+  const newPct = (Number(nc.memberShare) || 0) * 100;
+  const retPct = (Number(rc.memberShare) || 0) * 100;
+  const newRevPct = (Number(nc.totalRevenueShare) || 0) * 100;
+  const retRevPct = (Number(rc.totalRevenueShare) || 0) * 100;
+  const walkRevPct = (Number(wi.totalRevenueShare) || 0) * 100;
+
+  return `<section class="dash-section">
+      <div class="daily-head">
+        <h3>新舊客分析</h3>
+        <p class="daily-summary">
+          有留電話消費會員 <strong>${escapeHtml(formatCount(totalMembers))}</strong> 人（以本月前是否曾消費區分首購與回購）
+        </p>
+      </div>
+      <article class="metric-card customer-mix-card">
+        <div class="customer-mix-bars">
+          <div class="mix-bar-group">
+            <div class="mix-bar-head">
+              <span>消費人數比例</span>
+              <span>新客 <strong>${escapeHtml(formatPercent(nc.memberShare))}</strong> ・ 舊客 <strong>${escapeHtml(formatPercent(rc.memberShare))}</strong></span>
+            </div>
+            <div class="mix-bar-track" role="img" aria-label="消費人數比例">
+              <span class="mix-seg mix-seg-new" style="width:${newPct.toFixed(1)}%"></span>
+              <span class="mix-seg mix-seg-ret" style="width:${retPct.toFixed(1)}%"></span>
+            </div>
+          </div>
+          <div class="mix-bar-group">
+            <div class="mix-bar-head">
+              <span>營業額佔比</span>
+              <span>新客 <strong>${escapeHtml(formatPercent(nc.totalRevenueShare))}</strong> ・ 舊客 <strong>${escapeHtml(formatPercent(rc.totalRevenueShare))}</strong> ・ 散客 <strong>${escapeHtml(formatPercent(wi.totalRevenueShare))}</strong></span>
+            </div>
+            <div class="mix-bar-track" role="img" aria-label="營業額佔比">
+              <span class="mix-seg mix-seg-new" style="width:${newRevPct.toFixed(1)}%"></span>
+              <span class="mix-seg mix-seg-ret" style="width:${retRevPct.toFixed(1)}%"></span>
+              <span class="mix-seg mix-seg-walk" style="width:${walkRevPct.toFixed(1)}%"></span>
+            </div>
+          </div>
+        </div>
+        <div class="customer-mix-grid">
+          <div class="mix-item">
+            <p class="mix-item-label"><span class="mix-dot mix-dot-new"></span>新客（本月首購）</p>
+            <p class="mix-item-val tone-green">${escapeHtml(formatCount(nc.count))} <small>人（${escapeHtml(formatPercent(nc.memberShare))}）</small></p>
+            <p class="mix-item-sub">營業額 ${escapeHtml(formatMoney(nc.revenue))} ・ ${escapeHtml(formatCount(nc.orders))} 筆 ・ 客單 ${escapeHtml(formatMoney(nc.avgOrderValue))}</p>
+          </div>
+          <div class="mix-item">
+            <p class="mix-item-label"><span class="mix-dot mix-dot-ret"></span>舊客（歷史回購）</p>
+            <p class="mix-item-val tone-blue">${escapeHtml(formatCount(rc.count))} <small>人（${escapeHtml(formatPercent(rc.memberShare))}）</small></p>
+            <p class="mix-item-sub">營業額 ${escapeHtml(formatMoney(rc.revenue))} ・ ${escapeHtml(formatCount(rc.orders))} 筆 ・ 客單 ${escapeHtml(formatMoney(rc.avgOrderValue))}</p>
+          </div>
+          <div class="mix-item">
+            <p class="mix-item-label"><span class="mix-dot mix-dot-walk"></span>散客（未留電話）</p>
+            <p class="mix-item-val">${escapeHtml(formatCount(wi.orders))} <small>筆（佔營收 ${escapeHtml(formatPercent(wi.totalRevenueShare))}）</small></p>
+            <p class="mix-item-sub">營業額 ${escapeHtml(formatMoney(wi.revenue))} ・ 客單 ${escapeHtml(formatMoney(wi.avgOrderValue))}</p>
+          </div>
+        </div>
+      </article>
+    </section>`;
+}
+
 function renderDashboard(data) {
   report = data;
   const total = data.total;
@@ -461,6 +528,7 @@ function renderDashboard(data) {
     </section>
     ${dailyNewMembersSection(data.dailyNewMembers, data.date)}
     ${dailyRevenueSection(data.dailyRevenue, data.date)}
+    ${customerMixSection(data.customerMix)}
     ${pointsSection(data.pointsSummary)}
     ${couponAnalyticsSection(data.couponSummary)}
     ${petSection(data.petSummary)}
