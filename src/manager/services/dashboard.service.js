@@ -39,6 +39,9 @@ function memberTotal(tiers) {
   return tiers.reduce((sum, tier) => sum + tier.count, 0);
 }
 
+// 有效會員只計算有填電話號碼的帳號，排除只有 LINE、尚未完成註冊的帳號。
+const HAS_MOBILE_MATCH = { mobile: { $nin: [null, ""] } };
+
 function orderTime(orderNo, orderDate) {
   const match = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})$/.exec(
     String(orderNo || "").trim()
@@ -304,6 +307,7 @@ export async function getDashboard({ from, to } = {}) {
     petSpeciesRows,
   ] = await Promise.all([
     User.aggregate([
+      { $match: HAS_MOBILE_MATCH },
       {
         $group: {
           _id: { store: "$registeredStore", vip: "$vip" },
@@ -312,15 +316,30 @@ export async function getDashboard({ from, to } = {}) {
       },
     ]),
     User.aggregate([
-      { $match: { createdAt: { $gte: range.fromAt, $lt: range.toAt } } },
+      {
+        $match: {
+          createdAt: { $gte: range.fromAt, $lt: range.toAt },
+          mobile: { $nin: [null, ""] },
+        },
+      },
       { $group: { _id: "$registeredStore", count: { $sum: 1 } } },
     ]),
     User.aggregate([
-      { $match: { createdAt: { $gte: todayRange.fromAt, $lt: todayRange.toAt } } },
+      {
+        $match: {
+          createdAt: { $gte: todayRange.fromAt, $lt: todayRange.toAt },
+          mobile: { $nin: [null, ""] },
+        },
+      },
       { $group: { _id: "$registeredStore", count: { $sum: 1 } } },
     ]),
     User.aggregate([
-      { $match: { createdAt: { $gte: range.fromAt, $lt: range.toAt } } },
+      {
+        $match: {
+          createdAt: { $gte: range.fromAt, $lt: range.toAt },
+          mobile: { $nin: [null, ""] },
+        },
+      },
       {
         $group: {
           _id: {

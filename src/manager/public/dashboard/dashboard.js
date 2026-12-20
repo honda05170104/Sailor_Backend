@@ -143,7 +143,7 @@ function storeCard(store) {
       </div>
       <div class="store-members">
         <p class="metric-value">${escapeHtml(formatCount(store.memberTotal))}</p>
-        <p class="metric-sub">會員</p>
+        <p class="metric-sub">有效會員</p>
       </div>
     </div>
     <div class="bar-list">${tiers}</div>
@@ -455,7 +455,7 @@ function renderDashboard(data) {
       <h3>總統計</h3>
       <div class="metric-grid">
         ${metricCard("今日新增", escapeHtml(formatCount(total?.todayNewMembers)), "今天新註冊", "green")}
-        ${metricCard("總會員數", escapeHtml(formatCount(total?.memberTotal)), "目前全部會員", "blue")}
+        ${metricCard("有效會員數", escapeHtml(formatCount(total?.memberTotal)), "有填電話號碼", "blue")}
         ${metricCard("本月營業額", escapeHtml(formatMoney(total?.revenue)), "所選月份", "pink")}
       </div>
     </section>
