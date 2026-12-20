@@ -1,4 +1,5 @@
 import User from "../../models/User.js";
+import Coupon from "../../models/Coupon.js";
 import UserCoupon from "../../models/UserCoupon.js";
 import ImportedOrder from "../../models/ImportedOrder.js";
 import OrderImport from "../../models/OrderImport.js";
@@ -284,6 +285,10 @@ export async function getDashboard({ from, to } = {}) {
   );
 
   const now = new Date();
+  const couponTemplates = await Coupon.find({})
+    .select("_id name enabled")
+    .sort({ createdAt: 1 })
+    .lean();
   const [
     memberRows,
     newMemberRows,
@@ -397,7 +402,11 @@ export async function getDashboard({ from, to } = {}) {
     UserCoupon.aggregate([
       {
         $group: {
-          _id: { $ifNull: ["$name", "未命名優惠券"] },
+          _id: {
+            coupon: "$coupon",
+            name: { $ifNull: ["$name", "未命名優惠券"] },
+            promotionName: { $ifNull: ["$promotionName", ""] },
+          },
           totalIssued: { $sum: 1 },
           totalUsed: {
             $sum: { $cond: [{ $eq: ["$status", "used"] }, 1, 0] },
@@ -452,7 +461,7 @@ export async function getDashboard({ from, to } = {}) {
           },
         },
       },
-      { $sort: { totalIssued: -1, _id: 1 } },
+      { $sort: { totalIssued: -1 } },
     ]),
   ]);
 
@@ -539,22 +548,69 @@ export async function getDashboard({ from, to } = {}) {
     else if (src === "後台調整" && val < 0) pointsSummary.manualDeducted += Math.abs(val);
   }
   const discountSummary = summarizeDiscounts(importedOrders);
-  const couponItems = couponRows.map((row) => {
-    const totalIssued = Number(row.totalIssued) || 0;
-    const totalUsed = Number(row.totalUsed) || 0;
-    const available = Number(row.available) || 0;
-    const monthIssued = Number(row.monthIssued) || 0;
-    const monthUsed = Number(row.monthUsed) || 0;
-    return {
-      name: String(row._id || "未命名優惠券").trim() || "未命名優惠券",
-      totalIssued,
-      totalUsed,
-      available,
-      monthIssued,
-      monthUsed,
-      usedRate: totalIssued > 0 ? totalUsed / totalIssued : 0,
-    };
-  });
+
+  // Coupon analytics only cover templates that exist on the coupons page.
+  // Legacy snapshot names merge into the current template by coupon id;
+  // gold/black birthday coupons merge into their tier upgrade coupon.
+  const templateById = new Map(
+    couponTemplates.map((template) => [String(template._id), template])
+  );
+  const enabledTemplates = couponTemplates.filter((template) => template.enabled !== false);
+  const findTemplateByPrefix = (prefix) =>
+    enabledTemplates.find((template) => String(template.name || "").startsWith(prefix)) ||
+    couponTemplates.find((template) => String(template.name || "").startsWith(prefix)) ||
+    null;
+  const resolveCouponTemplate = (row) => {
+    const hint = `${row._id?.promotionName || ""} ${row._id?.name || ""}`;
+    if (/金卡生日禮/.test(hint)) return findTemplateByPrefix("金卡升等禮");
+    if (/黑卡生日禮/.test(hint)) return findTemplateByPrefix("黑卡升等禮");
+
+    const direct = row._id?.coupon ? templateById.get(String(row._id.coupon)) : null;
+    if (direct) return direct;
+
+    if (/金卡/.test(hint)) return findTemplateByPrefix("金卡升等禮");
+    if (/黑卡/.test(hint)) return findTemplateByPrefix("黑卡升等禮");
+    if (/入會禮/.test(hint)) return findTemplateByPrefix("入會禮");
+    if (/寵物/.test(hint)) return findTemplateByPrefix("寵物生日禮");
+    return null;
+  };
+
+  const couponItemByName = new Map();
+  const ensureCouponItem = (template) => {
+    const name = String(template.name || "").trim() || "未命名優惠券";
+    if (!couponItemByName.has(name)) {
+      couponItemByName.set(name, {
+        name,
+        totalIssued: 0,
+        totalUsed: 0,
+        available: 0,
+        monthIssued: 0,
+        monthUsed: 0,
+        usedRate: 0,
+      });
+    }
+    return couponItemByName.get(name);
+  };
+  for (const template of enabledTemplates) {
+    if (/金卡生日禮|黑卡生日禮/.test(String(template.name || ""))) continue;
+    ensureCouponItem(template);
+  }
+  for (const row of couponRows) {
+    const template = resolveCouponTemplate(row);
+    if (!template) continue;
+    const item = ensureCouponItem(template);
+    item.totalIssued += Number(row.totalIssued) || 0;
+    item.totalUsed += Number(row.totalUsed) || 0;
+    item.available += Number(row.available) || 0;
+    item.monthIssued += Number(row.monthIssued) || 0;
+    item.monthUsed += Number(row.monthUsed) || 0;
+  }
+  const couponItems = [...couponItemByName.values()]
+    .map((item) => ({
+      ...item,
+      usedRate: item.totalIssued > 0 ? item.totalUsed / item.totalIssued : 0,
+    }))
+    .sort((a, b) => b.totalIssued - a.totalIssued || a.name.localeCompare(b.name));
   const couponMonthIssued = couponItems.reduce((s, r) => s + r.monthIssued, 0);
   const couponMonthUsed = couponItems.reduce((s, r) => s + r.monthUsed, 0);
   const couponAvailable = couponItems.reduce((s, r) => s + r.available, 0);
