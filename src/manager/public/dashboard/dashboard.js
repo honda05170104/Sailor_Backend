@@ -376,6 +376,74 @@ function pointsAndDiscountSection(points, discount) {
     </section>`;
 }
 
+function couponAnalyticsSection(summary) {
+  if (!summary) return "";
+  const items = Array.isArray(summary.items) ? summary.items : [];
+  const monthRate = `${((Number(summary.monthUsedRate) || 0) * 100).toFixed(1)}%`;
+
+  const rowsHtml = items.length
+    ? `<div class="coupon-table-wrap">
+        <table class="coupon-table">
+          <thead>
+            <tr>
+              <th>優惠券名稱</th>
+              <th class="num">本月發放</th>
+              <th class="num">本月核銷</th>
+              <th class="num">目前待使用</th>
+              <th class="num">累計核銷 / 發放</th>
+              <th class="rate-col">累計核銷率</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${items
+              .map((item) => {
+                const pct = Math.max(0, Math.min(100, (Number(item.usedRate) || 0) * 100));
+                return `<tr>
+                  <td class="coupon-name">${escapeHtml(item.name)}</td>
+                  <td class="num">${escapeHtml(formatCount(item.monthIssued))}</td>
+                  <td class="num">${escapeHtml(formatCount(item.monthUsed))}</td>
+                  <td class="num">${escapeHtml(formatCount(item.available))}</td>
+                  <td class="num">${escapeHtml(formatCount(item.totalUsed))} / ${escapeHtml(formatCount(item.totalIssued))}</td>
+                  <td class="rate-col">
+                    <div class="coupon-rate-cell">
+                      <span class="bar-track"><span class="bar-fill" style="width:${pct.toFixed(1)}%"></span></span>
+                      <span class="coupon-rate-num">${pct.toFixed(1)}%</span>
+                    </div>
+                  </td>
+                </tr>`;
+              })
+              .join("")}
+          </tbody>
+        </table>
+      </div>`
+    : '<p class="hint">尚無優惠券發放紀錄</p>';
+
+  return `<section class="dash-section">
+      <h3>優惠券分析</h3>
+      <article class="metric-card">
+        <div class="coupon-kpi-grid">
+          <div class="points-stat-item">
+            <p class="points-stat-label">本月發放</p>
+            <p class="points-stat-val tone-blue">${escapeHtml(formatCount(summary.monthIssued))} <small>張</small></p>
+          </div>
+          <div class="points-stat-item">
+            <p class="points-stat-label">本月核銷</p>
+            <p class="points-stat-val tone-green">${escapeHtml(formatCount(summary.monthUsed))} <small>張</small></p>
+          </div>
+          <div class="points-stat-item">
+            <p class="points-stat-label">本月核銷率</p>
+            <p class="points-stat-val tone-pink">${escapeHtml(monthRate)}</p>
+          </div>
+          <div class="points-stat-item">
+            <p class="points-stat-label">目前待使用</p>
+            <p class="points-stat-val">${escapeHtml(formatCount(summary.available))} <small>張</small></p>
+          </div>
+        </div>
+        ${rowsHtml}
+      </article>
+    </section>`;
+}
+
 function renderDashboard(data) {
   report = data;
   const total = data.total;
@@ -396,6 +464,7 @@ function renderDashboard(data) {
     ${dailyNewMembersSection(data.dailyNewMembers, data.date)}
     ${dailyRevenueSection(data.dailyRevenue, data.date)}
     ${pointsAndDiscountSection(data.pointsSummary, data.discountSummary)}
+    ${couponAnalyticsSection(data.couponSummary)}
     <section class="dash-section">
       <h3>分店細項</h3>
       <div class="store-grid">${stores.map((store) => storeCard(store)).join("")}</div>

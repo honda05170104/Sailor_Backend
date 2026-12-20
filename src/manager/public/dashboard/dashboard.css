@@ -516,6 +516,82 @@
   }
 }
 
+.coupon-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.coupon-kpi-grid .points-stat-val small {
+  font-size: 13px;
+  font-weight: 600;
+  color: #8b95a7;
+}
+
+.coupon-table-wrap {
+  margin-top: 18px;
+  overflow-x: auto;
+}
+
+.coupon-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.coupon-table th {
+  text-align: left;
+  color: #8b95a7;
+  font-weight: 650;
+  padding: 8px 10px;
+  border-bottom: 1px solid #eef2f7;
+  white-space: nowrap;
+}
+
+.coupon-table td {
+  color: #2c3440;
+  padding: 10px 10px;
+  border-bottom: 1px solid #f1f5fa;
+  font-variant-numeric: tabular-nums;
+}
+
+.coupon-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.coupon-table .num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.coupon-table .coupon-name {
+  font-weight: 650;
+  max-width: 240px;
+}
+
+.coupon-table .rate-col {
+  min-width: 150px;
+}
+
+.coupon-rate-cell {
+  display: grid;
+  grid-template-columns: minmax(60px, 1fr) 44px;
+  align-items: center;
+  gap: 8px;
+}
+
+.coupon-rate-num {
+  text-align: right;
+  font-weight: 650;
+  color: #5d6778;
+}
+
+@media (max-width: 820px) {
+  .coupon-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .daily-point {
   cursor: pointer;
 }
@@ -782,6 +858,82 @@
 @media (max-width: 900px) {
   .analytics-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+.coupon-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.coupon-kpi-grid .points-stat-val small {
+  font-size: 13px;
+  font-weight: 600;
+  color: #8b95a7;
+}
+
+.coupon-table-wrap {
+  margin-top: 18px;
+  overflow-x: auto;
+}
+
+.coupon-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.coupon-table th {
+  text-align: left;
+  color: #8b95a7;
+  font-weight: 650;
+  padding: 8px 10px;
+  border-bottom: 1px solid #eef2f7;
+  white-space: nowrap;
+}
+
+.coupon-table td {
+  color: #2c3440;
+  padding: 10px 10px;
+  border-bottom: 1px solid #f1f5fa;
+  font-variant-numeric: tabular-nums;
+}
+
+.coupon-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.coupon-table .num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.coupon-table .coupon-name {
+  font-weight: 650;
+  max-width: 240px;
+}
+
+.coupon-table .rate-col {
+  min-width: 150px;
+}
+
+.coupon-rate-cell {
+  display: grid;
+  grid-template-columns: minmax(60px, 1fr) 44px;
+  align-items: center;
+  gap: 8px;
+}
+
+.coupon-rate-num {
+  text-align: right;
+  font-weight: 650;
+  color: #5d6778;
+}
+
+@media (max-width: 820px) {
+  .coupon-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

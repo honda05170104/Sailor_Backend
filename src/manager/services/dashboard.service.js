@@ -1,4 +1,5 @@
 import User from "../../models/User.js";
+import UserCoupon from "../../models/UserCoupon.js";
 import ImportedOrder from "../../models/ImportedOrder.js";
 import OrderImport from "../../models/OrderImport.js";
 import Transaction from "../../models/Transaction.js";
@@ -282,6 +283,7 @@ export async function getDashboard({ from, to } = {}) {
     importBatches.map((batch) => [String(batch._id), batch.orderDate || ""])
   );
 
+  const now = new Date();
   const [
     memberRows,
     newMemberRows,
@@ -290,6 +292,7 @@ export async function getDashboard({ from, to } = {}) {
     importedOrders,
     unredeemedPointsRows,
     pointTxnRows,
+    couponRows,
   ] = await Promise.all([
     User.aggregate([
       {
@@ -391,6 +394,66 @@ export async function getDashboard({ from, to } = {}) {
         },
       },
     ]),
+    UserCoupon.aggregate([
+      {
+        $group: {
+          _id: { $ifNull: ["$name", "未命名優惠券"] },
+          totalIssued: { $sum: 1 },
+          totalUsed: {
+            $sum: { $cond: [{ $eq: ["$status", "used"] }, 1, 0] },
+          },
+          available: {
+            $sum: {
+              $cond: [
+                {
+                  $and: [
+                    { $eq: ["$status", "available"] },
+                    {
+                      $or: [
+                        { $eq: ["$expiresAt", null] },
+                        { $gt: ["$expiresAt", now] },
+                      ],
+                    },
+                  ],
+                },
+                1,
+                0,
+              ],
+            },
+          },
+          monthIssued: {
+            $sum: {
+              $cond: [
+                {
+                  $and: [
+                    { $gte: [{ $ifNull: ["$issuedAt", "$createdAt"] }, range.fromAt] },
+                    { $lt: [{ $ifNull: ["$issuedAt", "$createdAt"] }, range.toAt] },
+                  ],
+                },
+                1,
+                0,
+              ],
+            },
+          },
+          monthUsed: {
+            $sum: {
+              $cond: [
+                {
+                  $and: [
+                    { $eq: ["$status", "used"] },
+                    { $gte: ["$usedAt", range.fromAt] },
+                    { $lt: ["$usedAt", range.toAt] },
+                  ],
+                },
+                1,
+                0,
+              ],
+            },
+          },
+        },
+      },
+      { $sort: { totalIssued: -1, _id: 1 } },
+    ]),
   ]);
 
   const salesByBranch = new Map();
@@ -476,6 +539,32 @@ export async function getDashboard({ from, to } = {}) {
     else if (src === "後台調整" && val < 0) pointsSummary.manualDeducted += Math.abs(val);
   }
   const discountSummary = summarizeDiscounts(importedOrders);
+  const couponItems = couponRows.map((row) => {
+    const totalIssued = Number(row.totalIssued) || 0;
+    const totalUsed = Number(row.totalUsed) || 0;
+    const available = Number(row.available) || 0;
+    const monthIssued = Number(row.monthIssued) || 0;
+    const monthUsed = Number(row.monthUsed) || 0;
+    return {
+      name: String(row._id || "未命名優惠券").trim() || "未命名優惠券",
+      totalIssued,
+      totalUsed,
+      available,
+      monthIssued,
+      monthUsed,
+      usedRate: totalIssued > 0 ? totalUsed / totalIssued : 0,
+    };
+  });
+  const couponMonthIssued = couponItems.reduce((s, r) => s + r.monthIssued, 0);
+  const couponMonthUsed = couponItems.reduce((s, r) => s + r.monthUsed, 0);
+  const couponAvailable = couponItems.reduce((s, r) => s + r.available, 0);
+  const couponSummary = {
+    monthIssued: couponMonthIssued,
+    monthUsed: couponMonthUsed,
+    monthUsedRate: couponMonthIssued > 0 ? couponMonthUsed / couponMonthIssued : 0,
+    available: couponAvailable,
+    items: couponItems,
+  };
 
   let totalRevenue = 0;
   for (const amount of salesByBranch.values()) totalRevenue += amount;
@@ -500,6 +589,7 @@ export async function getDashboard({ from, to } = {}) {
     dailyRevenue,
     pointsSummary,
     discountSummary,
+    couponSummary,
     stores: storeCards.map((card) => ({
       id: card.id,
       storeId: card.storeId,
