@@ -280,81 +280,75 @@
   padding-bottom: 4px;
 }
 
-.daily-chart {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(22px, 1fr);
-  gap: 6px;
-  align-items: end;
-  min-width: 640px;
-}
-
-.daily-bar-col {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  cursor: default;
-}
-
-.daily-bar-val {
-  min-height: 15px;
-  font-size: 11px;
-  font-weight: 650;
-  color: #5d6778;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.2;
-}
-
-.daily-bar-track {
-  width: 100%;
-  max-width: 24px;
-  height: 150px;
-  border-radius: 8px;
-  background: #f1f5fa;
-  display: flex;
-  align-items: flex-end;
-  overflow: hidden;
-  transition: background 0.15s ease;
-}
-
-.daily-bar-fill {
+.daily-line-svg {
   display: block;
   width: 100%;
-  border-radius: 8px 8px 4px 4px;
-  background: linear-gradient(180deg, #5ce09b, #2fce7e);
-  transition: opacity 0.15s ease;
+  min-width: 680px;
+  height: auto;
 }
 
-.daily-bar-col:hover .daily-bar-track {
-  background: #e4eef9;
+.daily-grid-line {
+  stroke: #eef2f7;
+  stroke-width: 1;
 }
 
-.daily-bar-col:hover .daily-bar-val {
-  color: #169c59;
+.daily-axis-y,
+.daily-axis-x {
+  fill: #8b95a7;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
 }
 
-.daily-bar-col.is-today .daily-bar-fill {
-  background: linear-gradient(180deg, #3aa0ff, #1f7ee8);
-}
-
-.daily-bar-col.is-today .daily-bar-day {
-  color: #1f7ee8;
+.daily-axis-x.is-today {
+  fill: #1f7ee8;
   font-weight: 700;
 }
 
-.daily-bar-col.is-future .daily-bar-track {
-  background: #f7f9fc;
+.daily-axis-x.is-future {
+  fill: #c2cad6;
 }
 
-.daily-bar-col.is-future .daily-bar-day {
-  color: #c2cad6;
+.daily-line-path {
+  fill: none;
+  stroke: #2fce7e;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.daily-bar-day {
+.daily-point {
+  cursor: pointer;
+}
+
+.daily-point-hit {
+  fill: transparent;
+}
+
+.daily-point-dot {
+  fill: #fff;
+  stroke: #2fce7e;
+  stroke-width: 2.5;
+  transition: r 0.12s ease;
+}
+
+.daily-point:hover .daily-point-dot {
+  fill: #2fce7e;
+}
+
+.daily-point.is-today .daily-point-dot {
+  stroke: #1f7ee8;
+  fill: #1f7ee8;
+}
+
+.daily-point-val {
+  fill: #5d6778;
   font-size: 11px;
-  color: #8b95a7;
+  font-weight: 650;
   font-variant-numeric: tabular-nums;
+}
+
+.daily-point.is-today .daily-point-val {
+  fill: #1f7ee8;
 }
 
 .daily-head {
@@ -391,81 +385,75 @@
   padding-bottom: 4px;
 }
 
-.daily-chart {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(22px, 1fr);
-  gap: 6px;
-  align-items: end;
-  min-width: 640px;
-}
-
-.daily-bar-col {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  cursor: default;
-}
-
-.daily-bar-val {
-  min-height: 15px;
-  font-size: 11px;
-  font-weight: 650;
-  color: #5d6778;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.2;
-}
-
-.daily-bar-track {
-  width: 100%;
-  max-width: 24px;
-  height: 150px;
-  border-radius: 8px;
-  background: #f1f5fa;
-  display: flex;
-  align-items: flex-end;
-  overflow: hidden;
-  transition: background 0.15s ease;
-}
-
-.daily-bar-fill {
+.daily-line-svg {
   display: block;
   width: 100%;
-  border-radius: 8px 8px 4px 4px;
-  background: linear-gradient(180deg, #5ce09b, #2fce7e);
-  transition: opacity 0.15s ease;
+  min-width: 680px;
+  height: auto;
 }
 
-.daily-bar-col:hover .daily-bar-track {
-  background: #e4eef9;
+.daily-grid-line {
+  stroke: #eef2f7;
+  stroke-width: 1;
 }
 
-.daily-bar-col:hover .daily-bar-val {
-  color: #169c59;
+.daily-axis-y,
+.daily-axis-x {
+  fill: #8b95a7;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
 }
 
-.daily-bar-col.is-today .daily-bar-fill {
-  background: linear-gradient(180deg, #3aa0ff, #1f7ee8);
-}
-
-.daily-bar-col.is-today .daily-bar-day {
-  color: #1f7ee8;
+.daily-axis-x.is-today {
+  fill: #1f7ee8;
   font-weight: 700;
 }
 
-.daily-bar-col.is-future .daily-bar-track {
-  background: #f7f9fc;
+.daily-axis-x.is-future {
+  fill: #c2cad6;
 }
 
-.daily-bar-col.is-future .daily-bar-day {
-  color: #c2cad6;
+.daily-line-path {
+  fill: none;
+  stroke: #2fce7e;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.daily-bar-day {
+.daily-point {
+  cursor: pointer;
+}
+
+.daily-point-hit {
+  fill: transparent;
+}
+
+.daily-point-dot {
+  fill: #fff;
+  stroke: #2fce7e;
+  stroke-width: 2.5;
+  transition: r 0.12s ease;
+}
+
+.daily-point:hover .daily-point-dot {
+  fill: #2fce7e;
+}
+
+.daily-point.is-today .daily-point-dot {
+  stroke: #1f7ee8;
+  fill: #1f7ee8;
+}
+
+.daily-point-val {
+  fill: #5d6778;
   font-size: 11px;
-  color: #8b95a7;
+  font-weight: 650;
   font-variant-numeric: tabular-nums;
+}
+
+.daily-point.is-today .daily-point-val {
+  fill: #1f7ee8;
 }
 
 @media (max-width: 1100px) {

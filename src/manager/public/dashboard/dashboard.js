@@ -126,31 +126,62 @@ function dailyNewMembersSection(series, todayDate) {
   const elapsedDays = list.filter((item) => !todayDate || item.date <= todayDate).length || list.length;
   const avg = elapsedDays > 0 ? (total / elapsedDays).toFixed(1) : "0.0";
 
-  const bars = list
-    .map((item) => {
-      const count = Number(item.count) || 0;
-      const dayNum = Number(String(item.date || "").slice(8, 10)) || "";
-      const md = String(item.date || "").slice(5).replace("-", "/");
-      const isToday = todayDate && item.date === todayDate;
-      const isFuture = todayDate && item.date > todayDate;
-      const heightPct = peak > 0 && count > 0 ? Math.max((count / peak) * 100, 6) : 0;
-      const cls = [
-        "daily-bar-col",
-        isToday ? "is-today" : "",
-        isFuture ? "is-future" : "",
-        count === 0 ? "is-zero" : "",
-      ]
-        .filter(Boolean)
-        .join(" ");
-      return `<div class="${cls}" title="${escapeHtml(`${md}：新增 ${formatCount(count)} 人`)}">
-        <span class="daily-bar-val">${count > 0 ? escapeHtml(formatCount(count)) : ""}</span>
-        <div class="daily-bar-track">
-          <span class="daily-bar-fill" style="height:${heightPct}%"></span>
-        </div>
-        <span class="daily-bar-day">${escapeHtml(dayNum)}</span>
-      </div>`;
-    })
-    .join("");
+  const width = 920;
+  const height = 220;
+  const pad = { top: 28, right: 20, bottom: 30, left: 36 };
+  const plotW = width - pad.left - pad.right;
+  const plotH = height - pad.top - pad.bottom;
+  const yMax = Math.max(peak, 4);
+  const stepX = list.length > 1 ? plotW / (list.length - 1) : 0;
+
+  const points = list.map((item, idx) => {
+    const count = Number(item.count) || 0;
+    const x = pad.left + idx * stepX;
+    const y = pad.top + plotH - (count / yMax) * plotH;
+    const dayNum = Number(String(item.date || "").slice(8, 10)) || "";
+    const md = String(item.date || "").slice(5).replace("-", "/");
+    const isToday = Boolean(todayDate && item.date === todayDate);
+    const isFuture = Boolean(todayDate && item.date > todayDate);
+    return { x, y, count, dayNum, md, isToday, isFuture };
+  });
+
+  const activePoints = points.filter((p) => !p.isFuture);
+  const linePath = activePoints
+    .map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`)
+    .join(" ");
+  const baselineY = (pad.top + plotH).toFixed(1);
+  const areaPath = activePoints.length
+    ? `${linePath} L${activePoints[activePoints.length - 1].x.toFixed(1)},${baselineY} L${activePoints[0].x.toFixed(1)},${baselineY} Z`
+    : "";
+
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map((ratio) => {
+    const val = Math.round(yMax * ratio);
+    const y = pad.top + plotH - ratio * plotH;
+    return `<g class="daily-grid-row">
+      <line x1="${pad.left}" y1="${y.toFixed(1)}" x2="${width - pad.right}" y2="${y.toFixed(1)}" class="daily-grid-line" />
+      <text x="${pad.left - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" class="daily-axis-y">${escapeHtml(formatCount(val))}</text>
+    </g>`;
+  });
+
+  const xLabels = points.map((p) => {
+    const cls = ["daily-axis-x", p.isToday ? "is-today" : "", p.isFuture ? "is-future" : ""]
+      .filter(Boolean)
+      .join(" ");
+    return `<text x="${p.x.toFixed(1)}" y="${height - 8}" text-anchor="middle" class="${cls}">${escapeHtml(p.dayNum)}</text>`;
+  });
+
+  const dots = activePoints.map((p) => {
+    const cls = ["daily-point", p.isToday ? "is-today" : ""].filter(Boolean).join(" ");
+    const valLabel = p.count > 0
+      ? `<text x="${p.x.toFixed(1)}" y="${(p.y - 9).toFixed(1)}" text-anchor="middle" class="daily-point-val">${escapeHtml(formatCount(p.count))}</text>`
+      : "";
+    return `<g class="${cls}">
+      <title>${escapeHtml(`${p.md}：新增 ${formatCount(p.count)} 人`)}</title>
+      <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="10" class="daily-point-hit" />
+      <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${p.isToday ? 5 : 3.8}" class="daily-point-dot" />
+      ${valLabel}
+    </g>`;
+  });
 
   return `<section class="dash-section">
       <div class="daily-head">
@@ -159,7 +190,19 @@ function dailyNewMembersSection(series, todayDate) {
       </div>
       <article class="metric-card daily-chart-card">
         <div class="daily-chart-scroll">
-          <div class="daily-chart">${bars}</div>
+          <svg class="daily-line-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="當月每日新增人數折線圖">
+            <defs>
+              <linearGradient id="dailyAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#2fce7e" stop-opacity="0.24" />
+                <stop offset="100%" stop-color="#2fce7e" stop-opacity="0.01" />
+              </linearGradient>
+            </defs>
+            ${ticks.join("")}
+            ${areaPath ? `<path d="${areaPath}" fill="url(#dailyAreaGrad)" />` : ""}
+            ${linePath ? `<path d="${linePath}" class="daily-line-path" />` : ""}
+            ${xLabels.join("")}
+            ${dots.join("")}
+          </svg>
         </div>
       </article>
     </section>`;
