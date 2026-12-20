@@ -1,4 +1,5 @@
 import User from "../../models/User.js";
+import Pet from "../../models/Pet.js";
 import Coupon from "../../models/Coupon.js";
 import UserCoupon from "../../models/UserCoupon.js";
 import ImportedOrder from "../../models/ImportedOrder.js";
@@ -298,6 +299,8 @@ export async function getDashboard({ from, to } = {}) {
     unredeemedPointsRows,
     pointTxnRows,
     couponRows,
+    totalPets,
+    petUserIds,
   ] = await Promise.all([
     User.aggregate([
       {
@@ -463,6 +466,8 @@ export async function getDashboard({ from, to } = {}) {
       },
       { $sort: { totalIssued: -1 } },
     ]),
+    Pet.countDocuments({}),
+    Pet.distinct("user"),
   ]);
 
   const salesByBranch = new Map();
@@ -640,6 +645,8 @@ export async function getDashboard({ from, to } = {}) {
       unassignedMembers,
       unassignedNewMembers,
       unassignedTodayNewMembers,
+      petMembers: petUserIds.length,
+      totalPets,
     },
     dailyNewMembers,
     dailyRevenue,

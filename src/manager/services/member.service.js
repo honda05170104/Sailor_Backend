@@ -1,4 +1,5 @@
 import User, { GENDERS } from "../../models/User.js";
+import Pet from "../../models/Pet.js";
 import Transaction from "../../models/Transaction.js";
 import AppError from "../../utils/AppError.js";
 import { ErrorCode } from "../../constants/codes.js";
@@ -145,8 +146,16 @@ function memberPageNumber(page) {
   return n;
 }
 
-export async function listMembers(q, line, vip, page, store, minSpend, sort) {
+export async function listMembers(q, line, vip, page, store, minSpend, sort, hasPet) {
   const filter = buildMemberFilter(q, line, vip, store, minSpend);
+  const petMode = String(hasPet || "").trim().toLowerCase();
+  if (petMode === "yes" || petMode === "no") {
+    const petUserIds = await Pet.distinct("user");
+    const petFilter = petMode === "yes" ? { _id: { $in: petUserIds } } : { _id: { $nin: petUserIds } };
+    if (filter.$and) filter.$and.push(petFilter);
+    else if (Object.keys(filter).length) Object.assign(filter, { $and: [{ ...filter }, petFilter] });
+    else Object.assign(filter, petFilter);
+  }
   const total = await User.countDocuments(filter);
   const pageCount = Math.max(1, Math.ceil(total / MEMBER_PAGE_SIZE));
   const current = Math.min(memberPageNumber(page), pageCount);

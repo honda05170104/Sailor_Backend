@@ -40,6 +40,7 @@
         document.getElementById("member-line-filter").value ||
         document.getElementById("member-vip-filter").value ||
         document.getElementById("member-store-filter").value ||
+        document.getElementById("member-pet-filter")?.value ||
         document.getElementById("member-min-spend").value.trim(),
     );
   }
@@ -82,6 +83,7 @@
     const line = document.getElementById("member-line-filter").value;
     const vip = document.getElementById("member-vip-filter").value;
     const store = document.getElementById("member-store-filter").value;
+    const hasPet = document.getElementById("member-pet-filter")?.value || "";
     const minSpend = document.getElementById("member-min-spend").value.trim();
     const sort = document.getElementById("member-sort").value;
     const params = new URLSearchParams();
@@ -89,6 +91,7 @@
     if (line) params.set("line", line);
     if (vip) params.set("vip", vip);
     if (store) params.set("store", store);
+    if (hasPet) params.set("hasPet", hasPet);
     if (minSpend) params.set("minSpend", minSpend);
     if (sort) params.set("sort", sort);
     if (memberPage > 1) params.set("page", String(memberPage));
@@ -156,6 +159,10 @@
     searchMembers();
   });
 
+  document.getElementById("member-pet-filter")?.addEventListener("change", () => {
+    searchMembers();
+  });
+
   document.getElementById("member-sort").addEventListener("change", () => {
     searchMembers();
   });
@@ -204,6 +211,11 @@
       const [vipData, branchData] = await Promise.all([api("/vips"), api("/branches")]);
       fillVipOptions(vipData.vips || []);
       fillStoreOptions(branchData.branches || []);
+      const urlHasPet = new URLSearchParams(location.search).get("hasPet");
+      const petSelect = document.getElementById("member-pet-filter");
+      if (petSelect && (urlHasPet === "yes" || urlHasPet === "no")) {
+        petSelect.value = urlHasPet;
+      }
       await loadMembers();
     } catch {
       /* page data failed independently of auth */

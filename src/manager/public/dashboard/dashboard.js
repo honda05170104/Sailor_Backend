@@ -67,8 +67,11 @@ function shareWidth(part, whole) {
   return Math.max(0, Math.min(100, (Number(part) || 0) / total * 100));
 }
 
-function metricCard(label, value, sub, tone) {
-  return `<article class="metric-card">
+function metricCard(label, value, sub, tone, href = "") {
+  const clickable = href
+    ? ` class="metric-card clickable" data-href="${escapeHtml(href)}" role="link" tabindex="0"`
+    : ' class="metric-card"';
+  return `<article${clickable}>
     <p class="metric-label">${escapeHtml(label)}</p>
     <p class="metric-value metric-${tone}">${value}</p>
     <p class="metric-sub">${escapeHtml(sub)}</p>
@@ -424,6 +427,7 @@ function renderDashboard(data) {
       <div class="metric-grid">
         ${metricCard("今日新增", escapeHtml(formatCount(total?.todayNewMembers)), "今天新註冊", "green")}
         ${metricCard("總會員數", escapeHtml(formatCount(total?.memberTotal)), "目前全部會員", "blue")}
+        ${metricCard("填寫寵物", escapeHtml(formatCount(total?.petMembers)), `共 ${formatCount(total?.totalPets)} 隻寵物（點擊查看）`, "amber", "/manager/members?hasPet=yes")}
         ${metricCard("本月營業額", escapeHtml(formatMoney(total?.revenue)), "所選月份", "pink")}
       </div>
     </section>

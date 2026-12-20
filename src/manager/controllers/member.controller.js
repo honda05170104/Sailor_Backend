@@ -11,6 +11,7 @@ export const list = asyncHandler(async (req, res) => {
     req.query.store,
     req.query.minSpend,
     req.query.sort,
+    req.query.hasPet,
   );
   return success(res, data);
 });
