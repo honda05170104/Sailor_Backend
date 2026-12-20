@@ -29,6 +29,34 @@
   background: #fff;
 }
 
+.month-nav-btn {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  margin: 0;
+  border-radius: 999px;
+  background: #fff;
+  color: #5d6778;
+  font-size: 22px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex: none;
+}
+
+.month-nav-btn:hover:not(:disabled),
+.month-nav-btn:focus-visible:not(:disabled) {
+  background: #eef4fb;
+  color: #1f7ee8;
+}
+
+.month-nav-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
 .dashboard-board {
   display: flex;
   flex-direction: column;

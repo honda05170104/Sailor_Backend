@@ -1,11 +1,41 @@
 const { requireAuth, api, showToast, escapeHtml } = window.Manager;
 
 const monthInput = document.getElementById("dashboard-month");
+const prevMonthBtn = document.getElementById("dashboard-prev-month");
+const nextMonthBtn = document.getElementById("dashboard-next-month");
 const board = document.getElementById("dashboard-board");
 let report = null;
 
 function todayTaipei() {
   return new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Taipei" });
+}
+
+function currentMonthValue() {
+  return todayTaipei().slice(0, 7);
+}
+
+function shiftMonth(monthValue, delta) {
+  const [year, monthNumber] = String(monthValue || currentMonthValue())
+    .split("-")
+    .map(Number);
+  if (!year || !monthNumber) return currentMonthValue();
+  const shifted = new Date(year, monthNumber - 1 + delta, 1);
+  const mm = String(shifted.getMonth() + 1).padStart(2, "0");
+  return `${shifted.getFullYear()}-${mm}`;
+}
+
+function syncMonthNav() {
+  if (!nextMonthBtn) return;
+  nextMonthBtn.disabled = (monthInput.value || currentMonthValue()) >= currentMonthValue();
+}
+
+function goMonth(delta) {
+  if (!monthInput.value) monthInput.value = currentMonthValue();
+  const next = shiftMonth(monthInput.value, delta);
+  if (delta > 0 && next > currentMonthValue()) return;
+  monthInput.value = next;
+  syncMonthNav();
+  loadDashboard();
 }
 
 function monthBounds(month) {
@@ -463,10 +493,14 @@ function openTopOrderMember(row) {
 
 requireAuth().then((manager) => {
   if (!manager) return;
-  monthInput.value = todayTaipei().slice(0, 7);
+  monthInput.value = currentMonthValue();
+  syncMonthNav();
   monthInput.addEventListener("change", () => {
+    syncMonthNav();
     loadDashboard();
   });
+  prevMonthBtn?.addEventListener("click", () => goMonth(-1));
+  nextMonthBtn?.addEventListener("click", () => goMonth(1));
   document.getElementById("dashboard-export").addEventListener("click", () => {
     exportReport();
   });
