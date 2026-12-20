@@ -220,7 +220,7 @@ export function vipGiftPromotions() {
   const push = (gift) => {
     gifts.push({
       ...gift,
-      expireDays: VIP_GIFT_EXPIRE_DAYS[gift.type],
+      expireDays: gift.expireDays ?? VIP_GIFT_EXPIRE_DAYS[gift.type],
     });
   };
   for (const vip of VIPS) {
@@ -249,13 +249,15 @@ export function vipGiftPromotions() {
         promotionDescription: `${threshold}升等${vip.name}時發放 ${formatMoney(amount)} 元優惠券。`,
       });
     }
-    if (Number(vip.birthdayGift) > 0) {
-      const amount = Number(vip.birthdayGift);
+    // Birthday gifts reuse the tier upgrade coupon template (same name, amount, expiry).
+    if (Number(vip.birthdayGift) > 0 && Number(vip.upgradeGift) > 0) {
+      const amount = Number(vip.upgradeGift);
       push({
         key: `birthday-${vip.slug}`,
         type: "birthday",
         amount,
-        couponName: `${vip.name}生日禮｜折抵 $${formatMoney(amount)}`,
+        expireDays: VIP_GIFT_EXPIRE_DAYS.upgrade,
+        couponName: `${vip.name}升等禮｜折抵 $${formatMoney(amount)}`,
         couponDescription: `${vip.name}會員專屬，生日當月 1 號自動發放，無低消。`,
         promotionName: `${vip.name}生日禮`,
         promotionDescription: `${vip.name}會員生日當月 1 號凌晨自動發放 ${formatMoney(amount)} 元優惠券，每年一次。`,
