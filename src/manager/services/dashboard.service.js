@@ -196,6 +196,70 @@ function buildDailySeries(fromYmd, toYmd, countsByDate) {
   return series;
 }
 
+function buildDailyRevenueSeries(fromYmd, toYmd, statsByDate) {
+  const start = parseYmd(fromYmd);
+  const end = parseYmd(toYmd);
+  if (!start || !end) return [];
+  const series = [];
+  let cursor = start;
+  while (ymdFromParts(cursor) <= toYmd) {
+    const date = ymdFromParts(cursor);
+    const stat = statsByDate.get(date);
+    series.push({
+      date,
+      revenue: stat ? stat.revenue : 0,
+      orders: stat ? stat.orders : 0,
+    });
+    cursor = addDays(cursor, 1);
+  }
+  return series;
+}
+
+function summarizeDiscounts(importedOrders) {
+  let grossAmount = 0;
+  let totalDiscount = 0;
+  const byName = new Map();
+
+  for (const order of importedOrders) {
+    for (const item of order.items || []) {
+      const sub = toNumber(item.subtotal);
+      if (sub > 0) {
+        grossAmount += sub;
+      } else if (sub < 0) {
+        const abs = Math.abs(sub);
+        totalDiscount += abs;
+        const name = String(item.name || "").trim() || "其他折扣";
+        const entry = byName.get(name) || { name, amount: 0, count: 0 };
+        entry.amount += abs;
+        entry.count += 1;
+        byName.set(name, entry);
+      }
+    }
+  }
+
+  const sorted = [...byName.values()].sort((a, b) => b.amount - a.amount);
+  const top = sorted.slice(0, 6);
+  const rest = sorted.slice(6);
+  if (rest.length) {
+    top.push({
+      name: "其他折扣",
+      amount: rest.reduce((s, r) => s + r.amount, 0),
+      count: rest.reduce((s, r) => s + r.count, 0),
+    });
+  }
+
+  return {
+    grossAmount: Math.round(grossAmount),
+    totalDiscount: Math.round(totalDiscount),
+    discountRate: grossAmount > 0 ? totalDiscount / grossAmount : 0,
+    breakdown: top.map((item) => ({
+      name: item.name,
+      amount: Math.round(item.amount),
+      count: item.count,
+    })),
+  };
+}
+
 export async function getDashboard({ from, to } = {}) {
   const times = await getTimes();
   const timeZone = times.timezone || "Asia/Taipei";
@@ -218,7 +282,15 @@ export async function getDashboard({ from, to } = {}) {
     importBatches.map((batch) => [String(batch._id), batch.orderDate || ""])
   );
 
-  const [memberRows, newMemberRows, todayMemberRows, dailyMemberRows, importedOrders] = await Promise.all([
+  const [
+    memberRows,
+    newMemberRows,
+    todayMemberRows,
+    dailyMemberRows,
+    importedOrders,
+    unredeemedPointsRows,
+    pointTxnRows,
+  ] = await Promise.all([
     User.aggregate([
       {
         $group: {
@@ -275,16 +347,66 @@ export async function getDashboard({ from, to } = {}) {
               { $arrayElemAt: ["$rows.totalAmount", 0] },
             ],
           },
+          items: {
+            $map: {
+              input: { $ifNull: ["$rows", []] },
+              as: "row",
+              in: {
+                name: { $ifNull: ["$$row.品名", "$$row.name"] },
+                subtotal: { $ifNull: ["$$row.小計", "$$row.subtotal"] },
+              },
+            },
+          },
+        },
+      },
+    ]),
+    User.aggregate([
+      {
+        $group: {
+          _id: null,
+          total: { $sum: { $max: [0, { $ifNull: ["$storedCredit", 0] }] } },
+        },
+      },
+    ]),
+    Transaction.aggregate([
+      {
+        $match: {
+          source: { $in: ["點數回饋", "點數兌換", "後台調整"] },
+          $expr: {
+            $and: [
+              { $gte: [{ $ifNull: ["$orderedAt", "$createdAt"] }, range.fromAt] },
+              { $lt: [{ $ifNull: ["$orderedAt", "$createdAt"] }, range.toAt] },
+            ],
+          },
+        },
+      },
+      {
+        $group: {
+          _id: {
+            source: "$source",
+            sign: { $cond: [{ $gte: ["$totalAmount", 0] }, "pos", "neg"] },
+          },
+          total: { $sum: "$totalAmount" },
+          count: { $sum: 1 },
         },
       },
     ]),
   ]);
 
   const salesByBranch = new Map();
+  const revenueByDate = new Map();
   for (const order of importedOrders) {
     const branchId = String(order.branch);
     const amount = toNumber(order.total);
     salesByBranch.set(branchId, (salesByBranch.get(branchId) || 0) + amount);
+
+    const orderDate = importDateById.get(String(order.import)) || "";
+    if (orderDate) {
+      const stat = revenueByDate.get(orderDate) || { revenue: 0, orders: 0 };
+      stat.revenue += amount;
+      stat.orders += 1;
+      revenueByDate.set(orderDate, stat);
+    }
   }
 
   const newMembersByStore = new Map(
@@ -336,6 +458,24 @@ export async function getDashboard({ from, to } = {}) {
     dailyMemberRows.map((row) => [String(row._id || ""), Number(row.count) || 0])
   );
   const dailyNewMembers = buildDailySeries(range.from, range.to, dailyCountsByDate);
+  const dailyRevenue = buildDailyRevenueSeries(range.from, range.to, revenueByDate);
+
+  const pointsSummary = {
+    unredeemedTotal: Math.round(Number(unredeemedPointsRows[0]?.total) || 0),
+    issued: 0,
+    redeemed: 0,
+    manualAdded: 0,
+    manualDeducted: 0,
+  };
+  for (const row of pointTxnRows) {
+    const src = row._id?.source;
+    const val = Number(row.total) || 0;
+    if (src === "點數回饋" && val > 0) pointsSummary.issued += val;
+    else if (src === "點數兌換" && val < 0) pointsSummary.redeemed += Math.abs(val);
+    else if (src === "後台調整" && val > 0) pointsSummary.manualAdded += val;
+    else if (src === "後台調整" && val < 0) pointsSummary.manualDeducted += Math.abs(val);
+  }
+  const discountSummary = summarizeDiscounts(importedOrders);
 
   let totalRevenue = 0;
   for (const amount of salesByBranch.values()) totalRevenue += amount;
@@ -357,6 +497,9 @@ export async function getDashboard({ from, to } = {}) {
       unassignedTodayNewMembers,
     },
     dailyNewMembers,
+    dailyRevenue,
+    pointsSummary,
+    discountSummary,
     stores: storeCards.map((card) => ({
       id: card.id,
       storeId: card.storeId,

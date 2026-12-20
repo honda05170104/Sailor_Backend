@@ -342,6 +342,148 @@
   stroke-linejoin: round;
 }
 
+.daily-line-path.tone-pink {
+  stroke: #f27b9b;
+}
+
+.daily-point.tone-pink .daily-point-dot {
+  stroke: #f27b9b;
+}
+
+.daily-point.tone-pink:hover .daily-point-dot {
+  fill: #f27b9b;
+}
+
+.analytics-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.points-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.points-stat-item {
+  background: #f7f9fc;
+  border-radius: 12px;
+  padding: 14px 16px;
+}
+
+.points-stat-label {
+  margin: 0;
+  color: #8b95a7;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.points-stat-val {
+  margin: 8px 0 0;
+  color: #2c3440;
+  font-size: 24px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.points-stat-val.tone-green {
+  color: #2fce7e;
+}
+
+.points-stat-val.tone-pink {
+  color: #f27b9b;
+}
+
+.points-stat-val.tone-blue {
+  color: #3aa0ff;
+}
+
+.discount-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.discount-total {
+  margin: 8px 0 0;
+  font-size: 30px;
+  font-weight: 700;
+  color: #f27b9b;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.discount-rate-box {
+  background: #fdeef3;
+  border-radius: 12px;
+  padding: 8px 12px;
+  text-align: right;
+}
+
+.discount-rate-val {
+  display: block;
+  color: #e0537b;
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.discount-rate-label {
+  display: block;
+  color: #9aa3b2;
+  font-size: 11px;
+  margin-top: 2px;
+}
+
+.discount-bar-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.discount-bar-row {
+  display: grid;
+  grid-template-columns: minmax(88px, 120px) minmax(60px, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.discount-bar-name {
+  color: #5d6778;
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bar-fill-pink {
+  background: linear-gradient(90deg, #f8a4bc, #f27b9b);
+}
+
+.discount-bar-val {
+  color: #5d6778;
+  font-size: 13px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.discount-bar-val small {
+  color: #9aa3b2;
+  font-weight: 500;
+}
+
+@media (max-width: 900px) {
+  .analytics-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 .daily-point {
   cursor: pointer;
 }
@@ -463,6 +605,148 @@
   stroke-width: 2.5;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+.daily-line-path.tone-pink {
+  stroke: #f27b9b;
+}
+
+.daily-point.tone-pink .daily-point-dot {
+  stroke: #f27b9b;
+}
+
+.daily-point.tone-pink:hover .daily-point-dot {
+  fill: #f27b9b;
+}
+
+.analytics-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.points-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.points-stat-item {
+  background: #f7f9fc;
+  border-radius: 12px;
+  padding: 14px 16px;
+}
+
+.points-stat-label {
+  margin: 0;
+  color: #8b95a7;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.points-stat-val {
+  margin: 8px 0 0;
+  color: #2c3440;
+  font-size: 24px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.points-stat-val.tone-green {
+  color: #2fce7e;
+}
+
+.points-stat-val.tone-pink {
+  color: #f27b9b;
+}
+
+.points-stat-val.tone-blue {
+  color: #3aa0ff;
+}
+
+.discount-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.discount-total {
+  margin: 8px 0 0;
+  font-size: 30px;
+  font-weight: 700;
+  color: #f27b9b;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.discount-rate-box {
+  background: #fdeef3;
+  border-radius: 12px;
+  padding: 8px 12px;
+  text-align: right;
+}
+
+.discount-rate-val {
+  display: block;
+  color: #e0537b;
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.discount-rate-label {
+  display: block;
+  color: #9aa3b2;
+  font-size: 11px;
+  margin-top: 2px;
+}
+
+.discount-bar-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.discount-bar-row {
+  display: grid;
+  grid-template-columns: minmax(88px, 120px) minmax(60px, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.discount-bar-name {
+  color: #5d6778;
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bar-fill-pink {
+  background: linear-gradient(90deg, #f8a4bc, #f27b9b);
+}
+
+.discount-bar-val {
+  color: #5d6778;
+  font-size: 13px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.discount-bar-val small {
+  color: #9aa3b2;
+  font-weight: 500;
+}
+
+@media (max-width: 900px) {
+  .analytics-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .daily-point {

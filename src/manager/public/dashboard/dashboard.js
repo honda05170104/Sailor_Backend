@@ -117,28 +117,44 @@ function storeCard(store) {
   </article>`;
 }
 
-function dailyNewMembersSection(series, todayDate) {
+function formatCompactMoney(value) {
+  const num = Math.round(Number(value) || 0);
+  if (num >= 10000) return `${(num / 10000).toFixed(1).replace(/\.0$/, "")}萬`;
+  if (num >= 1000) return `${(num / 1000).toFixed(1).replace(/\.0$/, "")}k`;
+  return String(num);
+}
+
+function dailyLineChartSection({
+  title,
+  summaryHtml,
+  series,
+  todayDate,
+  valueKey,
+  tone = "green",
+  gradId,
+  formatAxis,
+  formatPoint,
+  formatTooltip,
+  ariaLabel,
+}) {
   const list = Array.isArray(series) ? series : [];
   if (!list.length) return "";
 
-  const total = list.reduce((sum, item) => sum + (Number(item.count) || 0), 0);
-  const peak = Math.max(...list.map((item) => Number(item.count) || 0), 0);
-  const elapsedDays = list.filter((item) => !todayDate || item.date <= todayDate).length || list.length;
-  const avg = elapsedDays > 0 ? (total / elapsedDays).toFixed(1) : "0.0";
-
+  const peak = Math.max(...list.map((item) => Number(item[valueKey]) || 0), 0);
   const width = 920;
   const height = 238;
-  const pad = { top: 28, right: 20, bottom: 46, left: 36 };
+  const pad = { top: 28, right: 20, bottom: 46, left: 48 };
   const plotW = width - pad.left - pad.right;
   const plotH = height - pad.top - pad.bottom;
   const yMax = Math.max(peak, 4);
   const stepX = list.length > 1 ? plotW / (list.length - 1) : 0;
   const weekdays = ["日", "一", "二", "三", "四", "五", "六"];
+  const strokeColor = tone === "pink" ? "#f27b9b" : "#2fce7e";
 
   const points = list.map((item, idx) => {
-    const count = Number(item.count) || 0;
+    const val = Number(item[valueKey]) || 0;
     const x = pad.left + idx * stepX;
-    const y = pad.top + plotH - (count / yMax) * plotH;
+    const y = pad.top + plotH - (val / yMax) * plotH;
     const dayNum = Number(String(item.date || "").slice(8, 10)) || "";
     const md = String(item.date || "").slice(5).replace("-", "/");
     const wdIndex = new Date(`${item.date}T00:00:00+08:00`).getDay();
@@ -146,7 +162,7 @@ function dailyNewMembersSection(series, todayDate) {
     const isWeekend = wdIndex === 0 || wdIndex === 6;
     const isToday = Boolean(todayDate && item.date === todayDate);
     const isFuture = Boolean(todayDate && item.date > todayDate);
-    return { x, y, count, dayNum, md, weekday, isWeekend, isToday, isFuture };
+    return { item, x, y, val, dayNum, md, weekday, isWeekend, isToday, isFuture };
   });
 
   const activePoints = points.filter((p) => !p.isFuture);
@@ -163,7 +179,7 @@ function dailyNewMembersSection(series, todayDate) {
     const y = pad.top + plotH - ratio * plotH;
     return `<g class="daily-grid-row">
       <line x1="${pad.left}" y1="${y.toFixed(1)}" x2="${width - pad.right}" y2="${y.toFixed(1)}" class="daily-grid-line" />
-      <text x="${pad.left - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" class="daily-axis-y">${escapeHtml(formatCount(val))}</text>
+      <text x="${pad.left - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" class="daily-axis-y">${escapeHtml(formatAxis(val))}</text>
     </g>`;
   });
 
@@ -186,12 +202,12 @@ function dailyNewMembersSection(series, todayDate) {
   });
 
   const dots = activePoints.map((p) => {
-    const cls = ["daily-point", p.isToday ? "is-today" : ""].filter(Boolean).join(" ");
-    const valLabel = p.count > 0
-      ? `<text x="${p.x.toFixed(1)}" y="${(p.y - 9).toFixed(1)}" text-anchor="middle" class="daily-point-val">${escapeHtml(formatCount(p.count))}</text>`
+    const cls = ["daily-point", `tone-${tone}`, p.isToday ? "is-today" : ""].filter(Boolean).join(" ");
+    const valLabel = p.val > 0
+      ? `<text x="${p.x.toFixed(1)}" y="${(p.y - 9).toFixed(1)}" text-anchor="middle" class="daily-point-val">${escapeHtml(formatPoint(p.val))}</text>`
       : "";
     return `<g class="${cls}">
-      <title>${escapeHtml(`${p.md}（${p.weekday}）：新增 ${formatCount(p.count)} 人`)}</title>
+      <title>${escapeHtml(formatTooltip(p))}</title>
       <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="10" class="daily-point-hit" />
       <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${p.isToday ? 5 : 3.8}" class="daily-point-dot" />
       ${valLabel}
@@ -200,26 +216,144 @@ function dailyNewMembersSection(series, todayDate) {
 
   return `<section class="dash-section">
       <div class="daily-head">
-        <h3>每日新增人數</h3>
-        <p class="daily-summary">本月共 <strong>${escapeHtml(formatCount(total))}</strong> 人｜日均 <strong>${escapeHtml(avg)}</strong> 人｜單日最高 <strong>${escapeHtml(formatCount(peak))}</strong> 人</p>
+        <h3>${escapeHtml(title)}</h3>
+        <p class="daily-summary">${summaryHtml}</p>
       </div>
       <article class="metric-card daily-chart-card">
         <div class="daily-chart-scroll">
-          <svg class="daily-line-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="當月每日新增人數折線圖">
+          <svg class="daily-line-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeHtml(ariaLabel)}">
             <defs>
-              <linearGradient id="dailyAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#2fce7e" stop-opacity="0.24" />
-                <stop offset="100%" stop-color="#2fce7e" stop-opacity="0.01" />
+              <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="${strokeColor}" stop-opacity="0.24" />
+                <stop offset="100%" stop-color="${strokeColor}" stop-opacity="0.01" />
               </linearGradient>
             </defs>
             ${ticks.join("")}
-            ${areaPath ? `<path d="${areaPath}" fill="url(#dailyAreaGrad)" />` : ""}
-            ${linePath ? `<path d="${linePath}" class="daily-line-path" />` : ""}
+            ${areaPath ? `<path d="${areaPath}" fill="url(#${gradId})" />` : ""}
+            ${linePath ? `<path d="${linePath}" class="daily-line-path tone-${tone}" />` : ""}
             ${xLabels.join("")}
             ${dots.join("")}
           </svg>
         </div>
       </article>
+    </section>`;
+}
+
+function dailyNewMembersSection(series, todayDate) {
+  const list = Array.isArray(series) ? series : [];
+  if (!list.length) return "";
+  const total = list.reduce((sum, item) => sum + (Number(item.count) || 0), 0);
+  const peak = Math.max(...list.map((item) => Number(item.count) || 0), 0);
+  const elapsedDays = list.filter((item) => !todayDate || item.date <= todayDate).length || list.length;
+  const avg = elapsedDays > 0 ? (total / elapsedDays).toFixed(1) : "0.0";
+
+  return dailyLineChartSection({
+    title: "每日新增人數",
+    summaryHtml: `本月共 <strong>${escapeHtml(formatCount(total))}</strong> 人｜日均 <strong>${escapeHtml(avg)}</strong> 人｜單日最高 <strong>${escapeHtml(formatCount(peak))}</strong> 人`,
+    series: list,
+    todayDate,
+    valueKey: "count",
+    tone: "green",
+    gradId: "dailyMembersGrad",
+    formatAxis: (v) => formatCount(v),
+    formatPoint: (v) => formatCount(v),
+    formatTooltip: (p) => `${p.md}（${p.weekday}）：新增 ${formatCount(p.val)} 人`,
+    ariaLabel: "當月每日新增人數折線圖",
+  });
+}
+
+function dailyRevenueSection(series, todayDate) {
+  const list = Array.isArray(series) ? series : [];
+  if (!list.length) return "";
+  const total = list.reduce((sum, item) => sum + (Number(item.revenue) || 0), 0);
+  const totalOrders = list.reduce((sum, item) => sum + (Number(item.orders) || 0), 0);
+  const peak = Math.max(...list.map((item) => Number(item.revenue) || 0), 0);
+  const activeDays = list.filter((item) => (Number(item.orders) || 0) > 0).length || 1;
+  const avgDay = Math.round(total / activeDays);
+  const aov = totalOrders > 0 ? Math.round(total / totalOrders) : 0;
+
+  return dailyLineChartSection({
+    title: "每日營業額",
+    summaryHtml: `本月共 <strong>${escapeHtml(formatMoney(total))}</strong>｜日均 <strong>${escapeHtml(formatMoney(avgDay))}</strong>｜單日最高 <strong>${escapeHtml(formatMoney(peak))}</strong>｜共 <strong>${escapeHtml(formatCount(totalOrders))}</strong> 筆（客單 ${escapeHtml(formatMoney(aov))}）`,
+    series: list,
+    todayDate,
+    valueKey: "revenue",
+    tone: "pink",
+    gradId: "dailyRevenueGrad",
+    formatAxis: (v) => formatCompactMoney(v),
+    formatPoint: (v) => formatCompactMoney(v),
+    formatTooltip: (p) => `${p.md}（${p.weekday}）：${formatMoney(p.val)}（${formatCount(p.item.orders)} 筆）`,
+    ariaLabel: "當月每日營業額折線圖",
+  });
+}
+
+function pointsAndDiscountSection(points, discount) {
+  if (!points && !discount) return "";
+  const pt = points || {};
+  const dc = discount || {};
+  const ratePct = `${((Number(dc.discountRate) || 0) * 100).toFixed(1)}%`;
+  const breakdown = Array.isArray(dc.breakdown) ? dc.breakdown : [];
+  const peakAmt = Math.max(...breakdown.map((item) => Number(item.amount) || 0), 0);
+
+  const manualText = [
+    pt.manualAdded > 0 ? `+${formatCount(pt.manualAdded)}` : "",
+    pt.manualDeducted > 0 ? `-${formatCount(pt.manualDeducted)}` : "",
+  ]
+    .filter(Boolean)
+    .join(" / ") || "0";
+
+  const breakdownHtml = breakdown.length
+    ? breakdown
+        .map((item) => {
+          const amt = Number(item.amount) || 0;
+          const width = amt > 0 ? Math.max(shareWidth(amt, peakAmt), 6) : 0;
+          return `<div class="discount-bar-row">
+            <span class="discount-bar-name" title="${escapeHtml(item.name)}">${escapeHtml(item.name)}</span>
+            <span class="bar-track"><span class="bar-fill bar-fill-pink" style="width:${width}%"></span></span>
+            <span class="discount-bar-val">${escapeHtml(formatMoney(amt))} <small>(${escapeHtml(formatCount(item.count))}筆)</small></span>
+          </div>`;
+        })
+        .join("")
+    : '<p class="hint">本月尚無折扣紀錄</p>';
+
+  return `<section class="dash-section">
+      <h3>點數與折扣成本</h3>
+      <div class="analytics-grid">
+        <article class="metric-card">
+          <p class="metric-label">點數總覽</p>
+          <div class="points-stat-grid">
+            <div class="points-stat-item">
+              <p class="points-stat-label">本月回饋發放</p>
+              <p class="points-stat-val tone-green">+${escapeHtml(formatCount(pt.issued))}</p>
+            </div>
+            <div class="points-stat-item">
+              <p class="points-stat-label">本月門市折抵</p>
+              <p class="points-stat-val tone-pink">-${escapeHtml(formatCount(pt.redeemed))}</p>
+            </div>
+            <div class="points-stat-item">
+              <p class="points-stat-label">後台手動調整</p>
+              <p class="points-stat-val">${escapeHtml(manualText)}</p>
+            </div>
+            <div class="points-stat-item">
+              <p class="points-stat-label">目前未兌換總點數</p>
+              <p class="points-stat-val tone-blue">${escapeHtml(formatCount(pt.unredeemedTotal))}</p>
+            </div>
+          </div>
+        </article>
+        <article class="metric-card">
+          <div class="discount-head">
+            <div>
+              <p class="metric-label">折扣拆解</p>
+              <p class="discount-total">${escapeHtml(formatMoney(dc.totalDiscount))}</p>
+            </div>
+            <div class="discount-rate-box">
+              <span class="discount-rate-val">${escapeHtml(ratePct)}</span>
+              <span class="discount-rate-label">實質折扣率</span>
+            </div>
+          </div>
+          <div class="discount-bar-list">${breakdownHtml}</div>
+        </article>
+      </div>
     </section>`;
 }
 
@@ -241,6 +375,8 @@ function renderDashboard(data) {
       </div>
     </section>
     ${dailyNewMembersSection(data.dailyNewMembers, data.date)}
+    ${dailyRevenueSection(data.dailyRevenue, data.date)}
+    ${pointsAndDiscountSection(data.pointsSummary, data.discountSummary)}
     <section class="dash-section">
       <h3>分店細項</h3>
       <div class="store-grid">${stores.map((store) => storeCard(store)).join("")}</div>
