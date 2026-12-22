@@ -4,8 +4,16 @@ import { ErrorCode } from '../constants/codes.js';
 const LINE_MULTICAST_URL = 'https://api.line.me/v2/bot/message/multicast';
 const MULTICAST_LIMIT = 500;
 
-function channelAccessToken() {
-  const token = String(process.env.LINE_CHANNEL_ACCESS_TOKEN || '').trim();
+/**
+ * Resolve the LINE channel access token for a store.
+ * Preference: LINE_CHANNEL_ACCESS_TOKEN_STORE_<storeId>, fallback to the default token.
+ */
+function channelAccessToken(storeId) {
+  const storeKey = String(storeId ?? '').trim().replace(/\D/g, '');
+  const storeToken = storeKey
+    ? String(process.env[`LINE_CHANNEL_ACCESS_TOKEN_STORE_${storeKey}`] || '').trim()
+    : '';
+  const token = storeToken || String(process.env.LINE_CHANNEL_ACCESS_TOKEN || '').trim();
   if (!token) {
     throw new AppError(
       'LINE messaging is not configured',
@@ -35,11 +43,11 @@ function chunks(items, size) {
 }
 
 /** Send the same messages to LINE user ids. Ids that have not added the official account are skipped by LINE. */
-export async function multicastMessages(lineUserIds, messages) {
+export async function multicastMessages(lineUserIds, messages, { storeId } = {}) {
   const ids = [...new Set(lineUserIds.map((id) => String(id || '').trim()).filter(Boolean))];
   if (!ids.length || !Array.isArray(messages) || !messages.length) return { sent: 0 };
 
-  const token = channelAccessToken();
+  const token = channelAccessToken(storeId);
   let sent = 0;
 
   for (const group of chunks(ids, MULTICAST_LIMIT)) {
@@ -88,10 +96,10 @@ export async function multicastMessages(lineUserIds, messages) {
 }
 
 /** Send the same text to LINE user ids. Ids that have not added the official account are skipped by LINE. */
-export async function multicastText(lineUserIds, text) {
+export async function multicastText(lineUserIds, text, options = {}) {
   const message = String(text || '');
   if (!message) return { sent: 0 };
-  return multicastMessages(lineUserIds, [{ type: 'text', text: message }]);
+  return multicastMessages(lineUserIds, [{ type: 'text', text: message }], options);
 }
 
 /** Create a coupon flex message for LINE - 原生格式 */
@@ -252,7 +260,7 @@ export function createCouponFlexMessage(coupon, brandName = '水手') {
 }
 
 /** Send coupon notification with flex message */
-export async function multicastCoupon(lineUserIds, coupon, message = '') {
+export async function multicastCoupon(lineUserIds, coupon, message = '', options = {}) {
   const messages = [];
   
   if (message) {
@@ -261,5 +269,5 @@ export async function multicastCoupon(lineUserIds, coupon, message = '') {
   
   messages.push(createCouponFlexMessage(coupon));
   
-  return multicastMessages(lineUserIds, messages);
+  return multicastMessages(lineUserIds, messages, options);
 }
