@@ -612,8 +612,8 @@ export async function getDashboard({ from, to } = {}) {
     null;
   const resolveCouponTemplate = (row) => {
     const hint = `${row._id?.promotionName || ""} ${row._id?.name || ""}`;
-    if (/金卡生日禮/.test(hint)) return findTemplateByPrefix("金卡升等禮");
-    if (/黑卡生日禮/.test(hint)) return findTemplateByPrefix("黑卡升等禮");
+    if (/金卡生日禮/.test(hint)) return findTemplateByPrefix("金卡生日禮");
+    if (/黑卡生日禮/.test(hint)) return findTemplateByPrefix("黑卡生日禮");
 
     const direct = row._id?.coupon ? templateById.get(String(row._id.coupon)) : null;
     if (direct) return direct;
@@ -642,7 +642,6 @@ export async function getDashboard({ from, to } = {}) {
     return couponItemByName.get(name);
   };
   for (const template of enabledTemplates) {
-    if (/金卡生日禮|黑卡生日禮/.test(String(template.name || ""))) continue;
     ensureCouponItem(template);
   }
   for (const row of couponRows) {
