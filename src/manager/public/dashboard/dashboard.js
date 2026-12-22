@@ -548,8 +548,10 @@ function renderDashboard(data) {
       <h3>分店細項</h3>
       <div class="store-grid">${stores.map((store) => storeCard(store)).join("")}</div>
     </section>
-    ${topOrdersSection(data.topOrders)}
-    ${topFrequentCustomersSection(data.topFrequentCustomers)}`;
+    <div class="top-order-pair">
+      ${topOrdersSection(data.topOrders)}
+      ${topFrequentCustomersSection(data.topFrequentCustomers)}
+    </div>`;
 }
 
 async function exportReport() {

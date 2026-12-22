@@ -76,6 +76,19 @@
   gap: 16px;
 }
 
+.top-order-pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: flex-start;
+}
+
+.top-order-pair > .top-order-section {
+  flex: 0 1 280px;
+  width: 280px;
+  max-width: 100%;
+}
+
 .top-order-section {
   max-width: 280px;
 }
