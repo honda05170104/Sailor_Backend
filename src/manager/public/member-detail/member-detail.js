@@ -659,10 +659,63 @@ function bindMemberBackLink() {
   }
 }
 
+function bindScreenshotButton() {
+  const btn = document.getElementById("member-screenshot-btn");
+  if (!btn) return;
+
+  btn.addEventListener("click", async () => {
+    if (typeof window.html2canvas !== "function") {
+      window.Manager.showToast?.("截圖套件載入失敗，請重新整理後再試", "error");
+      return;
+    }
+
+    const target = document.querySelector("main");
+    if (!target) return;
+
+    const originalText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = "產生截圖中…";
+
+    try {
+      const bg = getComputedStyle(document.body).backgroundColor || "#f6f2ec";
+      const canvas = await window.html2canvas(target, {
+        scale: 2,
+        useCORS: true,
+        backgroundColor: bg,
+        windowWidth: target.scrollWidth,
+        windowHeight: target.scrollHeight,
+        ignoreElements: (el) => el.id === "member-screenshot-btn",
+      });
+
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+      if (!blob) throw new Error("無法產生圖片");
+
+      const rawName = (currentMember?.displayName || currentMember?.mobile || memberIdFromPath() || "member")
+        .replace(/[\\/:*?"<>|\s]+/g, "_");
+      const today = new Date().toISOString().slice(0, 10);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `會員詳情_${rawName}_${today}.png`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      window.Manager.showToast?.("已下載截圖");
+    } catch {
+      window.Manager.showToast?.("截圖失敗，請稍後再試", "error");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = originalText;
+    }
+  });
+}
+
 async function init() {
   const manager = await requireAuth();
   if (!manager) return;
   bindMemberBackLink();
+  bindScreenshotButton();
 
   const memberId = memberIdFromPath();
   if (!memberId) {
