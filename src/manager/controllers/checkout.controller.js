@@ -47,6 +47,7 @@ export const search = asyncHandler(async (req, res) => {
     q: req.query.q,
     category: req.query.category,
     store,
+    exact: req.query.exact,
   });
   return success(res, data);
 });

@@ -49,6 +49,11 @@ function escapeRegex(value) {
   return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+function isValidCarrier(value) {
+  const code = String(value || '').trim().toUpperCase();
+  return /^\/[0-9A-Z+\-.]{7}$/.test(code) || /^[A-Z]{2}[0-9]{14}$/.test(code);
+}
+
 function wholeNumber(value, field, min) {
   const raw = typeof value === 'number' ? value : Number(String(value ?? '').trim());
   if (!Number.isInteger(raw) || raw < min) {
@@ -139,9 +144,14 @@ export async function listCheckoutCategories() {
   };
 }
 
-export async function searchCheckoutVariants({ q, category, store } = {}) {
+function sameCode(value, keyword) {
+  return String(value || '').trim().toLowerCase() === keyword.toLowerCase();
+}
+
+export async function searchCheckoutVariants({ q, category, store, exact } = {}) {
   const branch = requirePosStore(store);
   const keyword = String(q || '').trim();
+  const exactMatch = exact === true || exact === '1' || exact === 'true';
   const categories = String(category || '')
     .split(',')
     .map((name) => name.trim())
@@ -155,7 +165,10 @@ export async function searchCheckoutVariants({ q, category, store } = {}) {
   if (categories.length === 1) filter.category = categories[0];
   else if (categories.length > 1) filter.category = { $in: categories };
 
-  if (keyword) {
+  if (keyword && exactMatch) {
+    const pattern = new RegExp(`^${escapeRegex(keyword)}$`, 'i');
+    filter.$or = [{ 'variants.barcode': pattern }, { 'variants.sku': pattern }];
+  } else if (keyword) {
     const pattern = new RegExp(escapeRegex(keyword), 'i');
     filter.$or = [
       { name: pattern },
@@ -183,7 +196,11 @@ export async function searchCheckoutVariants({ q, category, store } = {}) {
         .includes(needle);
 
     for (const variant of product.variants || []) {
-      if (!productMatched) {
+      if (exactMatch) {
+        if (!sameCode(variant.barcode, keyword) && !sameCode(variant.sku, keyword)) {
+          continue;
+        }
+      } else if (!productMatched) {
         const haystack = [variant.name, variant.sku, variant.barcode, variant.optionValue]
           .join(' ')
           .toLowerCase();
@@ -238,9 +255,11 @@ export async function createCheckout({
   if (!payment) fail('paymentMethod', '請選擇結帳方式');
   const invoiceKind = normalizeInvoiceType(invoiceType);
   if (!invoiceKind) fail('invoiceType', '請選擇發票');
-  const invoiceValue = String(invoice ?? '').trim();
-  if (invoiceKind === 'carrier' && !invoiceValue) {
-    fail('invoice', '請輸入載具號碼');
+  let invoiceValue = String(invoice ?? '').trim();
+  if (invoiceKind === 'carrier') {
+    invoiceValue = invoiceValue.toUpperCase();
+    if (!invoiceValue) fail('invoice', '請輸入載具號碼');
+    if (!isValidCarrier(invoiceValue)) fail('invoice', '載具格式不正確');
   }
   if (invoiceValue.length > 80) fail('invoice', '發票號碼太長');
   const text = String(note ?? '').trim();
