@@ -21,6 +21,7 @@ import {
   issueUpgradeGift,
   issueBlackBoardingGift,
   issueGoldTortoiseEssenceGift,
+  issueBlackTortoiseCareGift,
 } from '../manager/services/promotion.service.js';
 import {
   DEFAULT_TRANSACTION_ORDER_STATUS,
@@ -455,6 +456,14 @@ export async function syncUserVip(user) {
     } catch (error) {
       console.error(
         'syncUserVip: failed to issue black boarding gift:',
+        error?.message || error
+      );
+    }
+    try {
+      await issueBlackTortoiseCareGift(user);
+    } catch (error) {
+      console.error(
+        'syncUserVip: failed to issue black tortoise care gift:',
         error?.message || error
       );
     }
