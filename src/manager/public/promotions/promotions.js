@@ -20,6 +20,7 @@ let typeLabels = {
   birthday: "生日禮",
   pet: "寵物禮",
   boarding: "寄宿禮",
+  care: "護理禮",
 };
 
 function couponOptionLabel(coupon) {

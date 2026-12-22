@@ -63,6 +63,7 @@ export async function listPromotions({ enabledOnly = false } = {}) {
     [FIRST_PET_GIFT.key]: 5,
     [PET_BIRTHDAY_GIFT.key]: 6,
     'boarding-black': 7,
+    'tortoise-essence-gold': 8,
   };
   promotions.sort(
     (a, b) => (order[a.key] ?? 99) - (order[b.key] ?? 99)
@@ -932,6 +933,32 @@ export async function issueBlackBoardingGift(user, { now = new Date() } = {}) {
   const issued = [];
   for (let i = 1; i <= BLACK_BOARDING_GIFT_COUNT; i += 1) {
     const claimKey = `${BLACK_BOARDING_PROMOTION_KEY}:${periodKey}:${i}`;
+    const coupon = await tryClaimAndIssue(user, promotion, claimKey);
+    if (coupon) issued.push(coupon);
+  }
+  return issued;
+}
+
+const GOLD_TORTOISE_ESSENCE_PROMOTION_KEY = 'tortoise-essence-gold';
+const GOLD_TORTOISE_ESSENCE_GIFT_COUNT = 4;
+
+/**
+ * Issue 4 annual tortoise essence care coupons for a gold-tier membership year.
+ * Triggered on gold upgrade and on each annual renewal (keyed by vipExpiresAt).
+ */
+export async function issueGoldTortoiseEssenceGift(user, { now = new Date() } = {}) {
+  if (!user?._id) return [];
+
+  const promotion = await Promotion.findOne({
+    key: GOLD_TORTOISE_ESSENCE_PROMOTION_KEY,
+    enabled: true,
+  }).populate('coupon');
+  if (!promotion?.coupon) return [];
+
+  const periodKey = boardingPeriodKey(user, now);
+  const issued = [];
+  for (let i = 1; i <= GOLD_TORTOISE_ESSENCE_GIFT_COUNT; i += 1) {
+    const claimKey = `${GOLD_TORTOISE_ESSENCE_PROMOTION_KEY}:${periodKey}:${i}`;
     const coupon = await tryClaimAndIssue(user, promotion, claimKey);
     if (coupon) issued.push(coupon);
   }

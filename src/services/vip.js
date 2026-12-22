@@ -20,6 +20,7 @@ import {
 import {
   issueUpgradeGift,
   issueBlackBoardingGift,
+  issueGoldTortoiseEssenceGift,
 } from '../manager/services/promotion.service.js';
 import {
   DEFAULT_TRANSACTION_ORDER_STATUS,
@@ -454,6 +455,15 @@ export async function syncUserVip(user) {
     } catch (error) {
       console.error(
         'syncUserVip: failed to issue black boarding gift:',
+        error?.message || error
+      );
+    }
+  } else if (nextVip?.slug === 'gold') {
+    try {
+      await issueGoldTortoiseEssenceGift(user);
+    } catch (error) {
+      console.error(
+        'syncUserVip: failed to issue gold tortoise essence gift:',
         error?.message || error
       );
     }

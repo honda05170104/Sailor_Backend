@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 
-export const PROMOTION_TYPES = ['join', 'upgrade', 'birthday', 'pet', 'boarding'];
+export const PROMOTION_TYPES = ['join', 'upgrade', 'birthday', 'pet', 'boarding', 'care'];
 
 const promotionSchema = new mongoose.Schema(
   {
