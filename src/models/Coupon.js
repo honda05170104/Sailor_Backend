@@ -19,6 +19,11 @@ const couponSchema = new mongoose.Schema(
       trim: true,
       default: '',
     },
+    /**
+     * amount: 固定金額折抵券（金額類）
+     * percent: 百分比折扣券（金額／折扣類）
+     * function: 功能／服務兌換券，無金額折抵（功能類，如動物寄宿券）
+     */
     type: {
       type: String,
       enum: COUPON_TYPES,
@@ -26,6 +31,7 @@ const couponSchema = new mongoose.Schema(
     },
     value: {
       type: Number,
+      default: 0,
       required: true,
       min: 0,
     },

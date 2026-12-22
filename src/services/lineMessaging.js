@@ -96,9 +96,12 @@ export async function multicastText(lineUserIds, text) {
 
 /** Create a coupon flex message for LINE - 原生格式 */
 export function createCouponFlexMessage(coupon, brandName = '水手') {
-  const valueText = coupon.type === 'percent' 
-    ? `${coupon.value}% 折扣` 
-    : `NT$ ${coupon.value}`;
+  const valueText =
+    coupon.type === 'function'
+      ? '功能兌換券'
+      : coupon.type === 'percent'
+        ? `${coupon.value}% 折扣`
+        : `NT$ ${coupon.value}`;
   const minSpendText = coupon.minSpend > 0 ? `滿 NT$ ${coupon.minSpend} 可用` : '無門檻限制';
   
   return {

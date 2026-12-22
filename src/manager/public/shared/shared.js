@@ -129,6 +129,7 @@ const BRANCH_TYPE_LABELS = {
 const COUPON_TYPE_LABELS = {
   amount: "折抵金額",
   percent: "折扣 %",
+  function: "功能券",
 };
 
 const COUPON_CATEGORY_LABELS = {
@@ -168,6 +169,7 @@ function couponCategoryLabel(category) {
 }
 
 function couponValueText(coupon) {
+  if (coupon.type === "function") return "";
   const value = coupon.value ?? 0;
   if (coupon.type === "percent") return `${value}%`;
   return `${value} 元`;

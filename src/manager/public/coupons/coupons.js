@@ -57,7 +57,16 @@ async function loadCoupons() {
 }
 
 function syncCouponValueLimit() {
+  const valueField = document.getElementById("coupon-value-field");
   const valueInput = couponForm.value;
+  const isFunction = couponForm.type.value === "function";
+  if (valueField) valueField.classList.toggle("hidden", isFunction);
+  valueInput.required = !isFunction;
+  if (isFunction) {
+    valueInput.value = "0";
+    valueInput.removeAttribute("max");
+    return;
+  }
   if (couponForm.type.value === "percent") {
     valueInput.max = "100";
   } else {

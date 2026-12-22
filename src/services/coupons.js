@@ -18,7 +18,47 @@ function addCalendarDays(date, days) {
   );
 }
 
-export const COUPON_TYPES = ['amount', 'percent'];
+/**
+ * Coupon type definitions:
+ * - Monetary (金額／折扣類):
+ *   - `amount`: 固定金額折抵券（例如折抵 NT$100，使用 `value` 與 `minSpend`）
+ *   - `percent`: 百分比折扣券（例如 10% 折扣，`value` 介於 0–100，使用 `minSpend`）
+ * - Functional (功能類):
+ *   - `function`: 功能／服務兌換券（例如動物寄宿券；無金額折抵，`value` 固定為 0）
+ */
+export const COUPON_TYPES = ['amount', 'percent', 'function'];
+export const MONETARY_COUPON_TYPES = ['amount', 'percent'];
+export const FUNCTIONAL_COUPON_TYPES = ['function'];
+export const COUPON_TYPE_LABELS = {
+  amount: '折抵金額',
+  percent: '折扣 %',
+  function: '功能券',
+};
+export const COUPON_TYPE_DEFINITIONS = {
+  amount: {
+    group: 'monetary',
+    label: '折抵金額',
+    description: '金額折抵券，依面額固定折抵消費金額',
+    hasMonetaryValue: true,
+  },
+  percent: {
+    group: 'monetary',
+    label: '折扣 %',
+    description: '百分比折扣券，依比例折抵消費金額',
+    hasMonetaryValue: true,
+  },
+  function: {
+    group: 'functional',
+    label: '功能券',
+    description: '功能／服務兌換券（如動物寄宿券），無金額折抵',
+    hasMonetaryValue: false,
+  },
+};
+
+export function isFunctionalCouponType(type) {
+  return FUNCTIONAL_COUPON_TYPES.includes(type);
+}
+
 export const COUPON_EXPIRY_MODES = ['fixed', 'relative'];
 /** Gift / purpose category for admin filters. */
 export const COUPON_CATEGORIES = ['general', 'upgrade', 'birthday'];
@@ -139,12 +179,14 @@ export function parseCouponFields(payload = {}, fallback = {}) {
   const type = String(payload.type ?? fallback.type ?? '').trim();
   if (!COUPON_TYPES.includes(type)) {
     throw new AppError(
-      { field: 'type', message: 'type must be amount or percent' },
+      { field: 'type', message: 'type must be amount, percent, or function' },
       ErrorCode.BAD_REQUEST
     );
   }
 
-  const value = toNonNegativeNumber(payload.value ?? fallback.value, 'value');
+  const value = isFunctionalCouponType(type)
+    ? 0
+    : toNonNegativeNumber(payload.value ?? fallback.value, 'value');
   if (type === 'percent' && value > 100) {
     throw new AppError(
       { field: 'value', message: 'percent value must be <= 100' },

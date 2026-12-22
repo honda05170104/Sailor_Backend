@@ -78,9 +78,12 @@
         <select id="coupon-type" name="type" required>
           <option value="amount">折抵金額</option>
           <option value="percent">折扣 %</option>
+          <option value="function">功能券（無金額折抵）</option>
         </select>
-        <label for="coupon-value">面額</label>
-        <input id="coupon-value" name="value" type="number" min="0" step="1" required />
+        <div id="coupon-value-field">
+          <label for="coupon-value">面額</label>
+          <input id="coupon-value" name="value" type="number" min="0" step="1" required />
+        </div>
         <label for="coupon-min-spend">低消</label>
         <input id="coupon-min-spend" name="minSpend" type="number" min="0" step="1" value="0" />
         <label for="coupon-expiry-mode">到期方式</label>

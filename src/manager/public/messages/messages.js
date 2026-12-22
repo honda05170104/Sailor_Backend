@@ -258,7 +258,13 @@
       data.coupons.forEach(coupon => {
         const option = document.createElement('option');
         option.value = coupon.id;
-        option.textContent = `${coupon.name} - ${coupon.type === 'percent' ? coupon.value + '%' : 'NT$' + coupon.value}`;
+        const label =
+          coupon.type === 'function'
+            ? '功能券'
+            : coupon.type === 'percent'
+              ? `${coupon.value}%`
+              : `NT$${coupon.value}`;
+        option.textContent = `${coupon.name} - ${label}`;
         couponSelect.appendChild(option);
       });
     } catch (error) {
