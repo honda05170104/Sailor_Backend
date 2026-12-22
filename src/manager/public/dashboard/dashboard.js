@@ -121,6 +121,34 @@ function topOrdersSection(orders) {
     </section>`;
 }
 
+function topFrequentCustomerRow(item) {
+  const href = item.userId ? `/manager/members/${item.userId}` : "";
+  const clickable = href
+    ? ` class="top-order-row clickable" data-href="${escapeHtml(href)}" role="link" tabindex="0"`
+    : ' class="top-order-row"';
+  const person = topOrderPerson(item);
+  const metaParts = [item.storeName || "", `累積 ${formatMoney(item.totalSpend)}`].filter(Boolean);
+  return `<li${clickable}>
+    <span class="top-order-rank">${escapeHtml(item.rank)}</span>
+    <div class="top-order-main">
+      <p class="top-order-store">${escapeHtml(person)}</p>
+      <p class="top-order-meta">${escapeHtml(metaParts.join("｜"))}</p>
+    </div>
+    <p class="top-order-amount">${escapeHtml(`${formatCount(item.orderCount)} 次`)}</p>
+  </li>`;
+}
+
+function topFrequentCustomersSection(customers) {
+  const list = Array.isArray(customers) ? customers : [];
+  const body = list.length
+    ? `<ol class="top-order-list">${list.map((item) => topFrequentCustomerRow(item)).join("")}</ol>`
+    : '<p class="hint">本月尚無會員消費紀錄</p>';
+  return `<section class="dash-section top-order-section">
+      <h3>消費次數排行</h3>
+      <article class="metric-card top-order-card">${body}</article>
+    </section>`;
+}
+
 function storeCard(store) {
   const peak = Math.max(...(store.tiers || []).map((tier) => Number(tier.count) || 0), 0);
   const tiers = (store.tiers || [])
@@ -520,7 +548,8 @@ function renderDashboard(data) {
       <h3>分店細項</h3>
       <div class="store-grid">${stores.map((store) => storeCard(store)).join("")}</div>
     </section>
-    ${topOrdersSection(data.topOrders)}`;
+    ${topOrdersSection(data.topOrders)}
+    ${topFrequentCustomersSection(data.topFrequentCustomers)}`;
 }
 
 async function exportReport() {

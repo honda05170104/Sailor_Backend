@@ -78,6 +78,69 @@ function topOrders(importedOrders, importDateById, limit = 5) {
     .map((order, index) => ({ ...order, rank: index + 1 }));
 }
 
+async function topFrequentCustomers(importedOrders, limit = 5) {
+  const byMobile = new Map();
+
+  for (const order of importedOrders) {
+    const customer = parseCustomerField(order.customer);
+    const mobile = normalizeMobile(customer.mobile);
+    if (!mobile) continue;
+
+    const store = getStoreById(order.branch);
+    const storeName = storeShortName(store);
+    const amount = toNumber(order.total);
+
+    if (!byMobile.has(mobile)) {
+      byMobile.set(mobile, {
+        customerMobile: mobile,
+        customerName: customer.name || "",
+        orderCount: 0,
+        totalSpend: 0,
+        storeName,
+      });
+    }
+    const entry = byMobile.get(mobile);
+    entry.orderCount += 1;
+    entry.totalSpend += amount;
+    if (!entry.customerName && customer.name) entry.customerName = customer.name;
+    if (storeName) entry.storeName = storeName;
+  }
+
+  const top = [...byMobile.values()]
+    .sort((left, right) => {
+      if (right.orderCount !== left.orderCount) return right.orderCount - left.orderCount;
+      if (right.totalSpend !== left.totalSpend) return right.totalSpend - left.totalSpend;
+      return left.customerMobile.localeCompare(right.customerMobile);
+    })
+    .slice(0, limit)
+    .map((item, index) => ({ ...item, rank: index + 1 }));
+
+  if (!top.length) return top;
+
+  const lookupMobiles = [...new Set(top.flatMap((item) => mobileLookupKeys(item.customerMobile)))];
+  const users = lookupMobiles.length
+    ? await User.find({ mobile: { $in: lookupMobiles } })
+        .select("_id displayName mobile")
+        .lean()
+    : [];
+
+  const userByMobile = new Map();
+  for (const user of users) {
+    for (const key of mobileLookupKeys(user.mobile)) {
+      if (!userByMobile.has(key)) userByMobile.set(key, user);
+    }
+  }
+
+  return top.map((item) => {
+    const matched = userByMobile.get(item.customerMobile);
+    return {
+      ...item,
+      userId: matched ? String(matched._id) : "",
+      customerName: matched?.displayName || item.customerName || "",
+    };
+  });
+}
+
 function mobileLookupKeys(mobile) {
   const normalized = normalizeMobile(mobile);
   if (!normalized) return [];
@@ -784,5 +847,6 @@ export async function getDashboard({ from, to } = {}) {
       todayNewMembers: card.todayNewMembers,
     })),
     topOrders: await attachTopOrderMembers(topOrders(importedOrders, importDateById)),
+    topFrequentCustomers: await topFrequentCustomers(importedOrders),
   };
 }
