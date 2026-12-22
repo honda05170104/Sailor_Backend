@@ -62,6 +62,7 @@ export async function listPromotions({ enabledOnly = false } = {}) {
     'birthday-black': 4,
     [FIRST_PET_GIFT.key]: 5,
     [PET_BIRTHDAY_GIFT.key]: 6,
+    'boarding-black': 7,
   };
   promotions.sort(
     (a, b) => (order[a.key] ?? 99) - (order[b.key] ?? 99)
@@ -898,6 +899,43 @@ export async function runDailyPromotionChecks() {
   }
 
   return result;
+}
+
+const BLACK_BOARDING_PROMOTION_KEY = 'boarding-black';
+const BLACK_BOARDING_GIFT_COUNT = 5;
+
+function boardingPeriodKey(user, now = new Date()) {
+  if (user?.vipExpiresAt) {
+    const expiry = new Date(user.vipExpiresAt);
+    if (!Number.isNaN(expiry.getTime())) {
+      const { year, month, day } = taiwanNowParts(expiry);
+      return `${year}-${month}-${day}`;
+    }
+  }
+  return taiwanNowParts(now).year;
+}
+
+/**
+ * Issue 5 annual pet boarding coupons for a black-tier membership year.
+ * Triggered on black upgrade and on each annual renewal (keyed by vipExpiresAt).
+ */
+export async function issueBlackBoardingGift(user, { now = new Date() } = {}) {
+  if (!user?._id) return [];
+
+  const promotion = await Promotion.findOne({
+    key: BLACK_BOARDING_PROMOTION_KEY,
+    enabled: true,
+  }).populate('coupon');
+  if (!promotion?.coupon) return [];
+
+  const periodKey = boardingPeriodKey(user, now);
+  const issued = [];
+  for (let i = 1; i <= BLACK_BOARDING_GIFT_COUNT; i += 1) {
+    const claimKey = `${BLACK_BOARDING_PROMOTION_KEY}:${periodKey}:${i}`;
+    const coupon = await tryClaimAndIssue(user, promotion, claimKey);
+    if (coupon) issued.push(coupon);
+  }
+  return issued;
 }
 
 export async function issuePendingPromotions(user, { isNew = false } = {}) {

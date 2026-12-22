@@ -17,7 +17,10 @@ import {
   cashbackBonusMultiplier,
   vipForSpend,
 } from '../data/vips.js';
-import { issueUpgradeGift } from '../manager/services/promotion.service.js';
+import {
+  issueUpgradeGift,
+  issueBlackBoardingGift,
+} from '../manager/services/promotion.service.js';
 import {
   DEFAULT_TRANSACTION_ORDER_STATUS,
   generateTxnNo,
@@ -443,6 +446,17 @@ export async function syncUserVip(user) {
 
   if (upgraded) {
     await onVipUpgraded(user, { prevVip, nextVip });
+  }
+
+  if (nextVip?.slug === 'black') {
+    try {
+      await issueBlackBoardingGift(user);
+    } catch (error) {
+      console.error(
+        'syncUserVip: failed to issue black boarding gift:',
+        error?.message || error
+      );
+    }
   }
 
   return {
