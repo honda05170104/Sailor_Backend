@@ -82,41 +82,30 @@ function topOrderPerson(order) {
   return order.memberName || order.customerName || (order.userId ? "會員" : "未對應會員");
 }
 
-function topOrderWhen(order) {
-  const text = String(order.orderedAt || order.orderDate || "");
-  const match = /^(\d{4})-(\d{2})-(\d{2})(?:\s+(\d{2}):(\d{2}))?/.exec(text);
-  if (!match) return text;
-  const day = `${Number(match[2])}/${Number(match[3])}`;
-  return match[4] ? `${day} ${match[4]}:${match[5]}` : day;
-}
-
-function topOrderMeta(order) {
-  const parts = [order.storeName || "", topOrderWhen(order)].filter(Boolean);
-  return parts.join("｜") || "—";
-}
-
-function topOrderRow(order) {
-  const href = order.userId ? `/manager/members/${order.userId}` : "";
+function topMonthlySpenderRow(item) {
+  const href = item.userId ? `/manager/members/${item.userId}` : "";
   const clickable = href
     ? ` class="top-order-row clickable" data-href="${escapeHtml(href)}" role="link" tabindex="0"`
     : ' class="top-order-row"';
+  const person = topOrderPerson(item);
+  const metaParts = [item.storeName || "", `${formatCount(item.orderCount)} 筆`].filter(Boolean);
   return `<li${clickable}>
-    <span class="top-order-rank">${escapeHtml(order.rank)}</span>
+    <span class="top-order-rank">${escapeHtml(item.rank)}</span>
     <div class="top-order-main">
-      <p class="top-order-store">${escapeHtml(topOrderPerson(order))}</p>
-      <p class="top-order-meta">${escapeHtml(topOrderMeta(order))}</p>
+      <p class="top-order-store">${escapeHtml(person)}</p>
+      <p class="top-order-meta">${escapeHtml(metaParts.join("｜"))}</p>
     </div>
-    <p class="top-order-amount">${escapeHtml(formatMoney(order.amount))}</p>
+    <p class="top-order-amount">${escapeHtml(formatMoney(item.totalSpend))}</p>
   </li>`;
 }
 
-function topOrdersSection(orders) {
-  const list = Array.isArray(orders) ? orders : [];
+function topMonthlySpendersSection(spenders) {
+  const list = Array.isArray(spenders) ? spenders : [];
   const body = list.length
-    ? `<ol class="top-order-list">${list.map((order) => topOrderRow(order)).join("")}</ol>`
-    : '<p class="hint">本月尚無訂單</p>';
+    ? `<ol class="top-order-list">${list.map((item) => topMonthlySpenderRow(item)).join("")}</ol>`
+    : '<p class="hint">本月尚無會員消費紀錄</p>';
   return `<section class="dash-section top-order-section">
-      <h3>單筆排行</h3>
+      <h3>當月消費排行</h3>
       <article class="metric-card top-order-card">${body}</article>
     </section>`;
 }
@@ -549,7 +538,7 @@ function renderDashboard(data) {
       <div class="store-grid">${stores.map((store) => storeCard(store)).join("")}</div>
     </section>
     <div class="top-order-pair">
-      ${topOrdersSection(data.topOrders)}
+      ${topMonthlySpendersSection(data.topMonthlySpenders)}
       ${topFrequentCustomersSection(data.topFrequentCustomers)}
     </div>`;
 }
