@@ -463,6 +463,110 @@ function formatPercent(value) {
   return `${((Number(value) || 0) * 100).toFixed(1)}%`;
 }
 
+const PROFILE_GENDERS = [
+  { key: "male", label: "男", cls: "male" },
+  { key: "female", label: "女", cls: "female" },
+  { key: "undisclosed", label: "不願透露", cls: "other" },
+  { key: "unknown", label: "未填性別", cls: "unknown" },
+];
+
+function memberProfileSection(profile) {
+  if (!profile) return "";
+  const total = Number(profile.total) || 0;
+  if (!total) {
+    return `<section class="dash-section">
+      <h3>會員輪廓</h3>
+      <article class="metric-card"><p class="hint">尚無完成註冊的會員資料</p></article>
+    </section>`;
+  }
+
+  const genders = profile.genders || {};
+  const male = Number(genders.male) || 0;
+  const female = Number(genders.female) || 0;
+  const genderList = PROFILE_GENDERS.filter(
+    (item) => item.key !== "unknown" || Number(genders.unknown) > 0
+  );
+
+  const genderSegs = genderList
+    .map((item) => {
+      const width = shareWidth(genders[item.key], total);
+      return width > 0
+        ? `<span class="mix-seg profile-${item.cls}" style="width:${width.toFixed(1)}%"></span>`
+        : "";
+    })
+    .join("");
+
+  const genderItems = genderList
+    .map((item) => {
+      const count = Number(genders[item.key]) || 0;
+      return `<div class="mix-item">
+        <p class="mix-item-label"><span class="mix-dot profile-${item.cls}"></span>${escapeHtml(item.label)}</p>
+        <p class="mix-item-val">${escapeHtml(formatCount(count))} <small>人（${escapeHtml(formatPercent(count / total))}）</small></p>
+      </div>`;
+    })
+    .join("");
+
+  const ratio = male && female ? `${(male / female).toFixed(2)} : 1` : "—";
+  const bands = Array.isArray(profile.ageBands) ? profile.ageBands : [];
+  const peak = Math.max(...bands.map((band) => Number(band.total) || 0), 0);
+
+  const bandRows = bands
+    .map((band) => {
+      const bandTotal = Number(band.total) || 0;
+      const segs = PROFILE_GENDERS.map((item) => {
+        const width = peak ? ((Number(band[item.key]) || 0) / peak) * 100 : 0;
+        return width > 0
+          ? `<span class="mix-seg profile-${item.cls}" style="width:${width.toFixed(2)}%"></span>`
+          : "";
+      }).join("");
+      const bandMale = Number(band.male) || 0;
+      const bandFemale = Number(band.female) || 0;
+      const femaleShare = bandMale + bandFemale > 0 ? bandFemale / (bandMale + bandFemale) : 0;
+      const title = `男 ${formatCount(bandMale)}・女 ${formatCount(bandFemale)}・其他 ${formatCount(
+        bandTotal - bandMale - bandFemale
+      )}`;
+      return `<div class="profile-age-row" title="${escapeHtml(title)}">
+        <span class="profile-age-label">${escapeHtml(band.label)}</span>
+        <span class="profile-age-track">${segs}</span>
+        <span class="profile-age-num">${escapeHtml(formatCount(bandTotal))}<small>${escapeHtml(formatPercent(bandTotal / total))}</small></span>
+        <span class="profile-age-female">女 ${escapeHtml(formatPercent(femaleShare))}</span>
+      </div>`;
+    })
+    .join("");
+
+  return `<section class="dash-section">
+      <div class="daily-head">
+        <h3>會員輪廓</h3>
+        <p class="daily-summary">
+          完成註冊會員 <strong>${escapeHtml(formatCount(total))}</strong> 人 ・ 平均 <strong>${escapeHtml(profile.averageAge)}</strong> 歲 ・ 中位數 <strong>${escapeHtml(profile.medianAge)}</strong> 歲
+        </p>
+      </div>
+      <div class="profile-grid">
+        <article class="metric-card customer-mix-card">
+          <div class="mix-bar-group">
+            <div class="mix-bar-head">
+              <span>男女比</span>
+              <span>男 : 女 <strong>${escapeHtml(ratio)}</strong></span>
+            </div>
+            <div class="mix-bar-track" role="img" aria-label="男女比">${genderSegs}</div>
+          </div>
+          <div class="customer-mix-grid">${genderItems}</div>
+        </article>
+        <article class="metric-card">
+          <div class="mix-bar-head">
+            <span>年齡層分布</span>
+            <span class="profile-age-legend">
+              <span><span class="mix-dot profile-male"></span>男</span>
+              <span><span class="mix-dot profile-female"></span>女</span>
+              <span><span class="mix-dot profile-other"></span>其他</span>
+            </span>
+          </div>
+          <div class="profile-age-list">${bandRows}</div>
+        </article>
+      </div>
+    </section>`;
+}
+
 function customerMixSection(mix) {
   if (!mix) return "";
   const nc = mix.newCustomer || {};
@@ -530,6 +634,7 @@ function renderDashboard(data) {
     ${dailyNewMembersSection(data.dailyNewMembers, data.date)}
     ${dailyRevenueSection(data.dailyRevenue, data.date)}
     ${customerMixSection(data.customerMix)}
+    ${memberProfileSection(data.memberProfile)}
     ${pointsSection(data.pointsSummary)}
     ${couponAnalyticsSection(data.couponSummary)}
     ${petSection(data.petSummary)}

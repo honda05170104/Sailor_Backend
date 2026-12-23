@@ -1,4 +1,4 @@
-import User from "../../models/User.js";
+import User, { REQUIRED_PROFILE_FIELDS } from "../../models/User.js";
 import Pet from "../../models/Pet.js";
 import Coupon from "../../models/Coupon.js";
 import UserCoupon from "../../models/UserCoupon.js";
@@ -134,6 +134,72 @@ async function topFrequentCustomers(importedOrders, limit = 5) {
     .map((item, index) => ({ ...item, rank: index + 1 }));
 
   return attachCustomerUsers(top);
+}
+
+const AGE_BANDS = [
+  { key: "under18", label: "未滿 18", max: 17 },
+  { key: "18-24", label: "18–24", max: 24 },
+  { key: "25-34", label: "25–34", max: 34 },
+  { key: "35-44", label: "35–44", max: 44 },
+  { key: "45-54", label: "45–54", max: 54 },
+  { key: "55-64", label: "55–64", max: 64 },
+  { key: "65plus", label: "65 以上", max: Infinity },
+];
+
+const GENDER_KEYS = ["male", "female", "undisclosed", "unknown"];
+
+function emptyGenderCounts() {
+  return Object.fromEntries(GENDER_KEYS.map((key) => [key, 0]));
+}
+
+function ageOn(birthday, today) {
+  const match = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/.exec(String(birthday || "").trim());
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (!year || month < 1 || month > 12 || day < 1 || day > 31) return null;
+  let age = today.year - year;
+  if (today.month < month || (today.month === month && today.day < day)) age -= 1;
+  return age >= 0 && age <= 120 ? age : null;
+}
+
+async function memberProfileSummary(today) {
+  const completeMatch = Object.fromEntries(
+    REQUIRED_PROFILE_FIELDS.map((field) => [field, { $nin: [null, ""] }])
+  );
+  const users = await User.find(completeMatch).select("gender birthday").lean();
+
+  const genders = emptyGenderCounts();
+  const bands = AGE_BANDS.map((band) => ({
+    key: band.key,
+    label: band.label,
+    total: 0,
+    ...emptyGenderCounts(),
+  }));
+  const ages = [];
+
+  for (const user of users) {
+    const age = ageOn(user.birthday, today);
+    if (age == null) continue;
+    const gender = GENDER_KEYS.includes(user.gender) ? user.gender : "unknown";
+    genders[gender] += 1;
+    const band = bands[AGE_BANDS.findIndex((item) => age <= item.max)];
+    band.total += 1;
+    band[gender] += 1;
+    ages.push(age);
+  }
+
+  ages.sort((left, right) => left - right);
+  return {
+    total: ages.length,
+    genders,
+    ageBands: bands,
+    averageAge: ages.length
+      ? Math.round((ages.reduce((sum, age) => sum + age, 0) / ages.length) * 10) / 10
+      : 0,
+    medianAge: ages.length ? ages[Math.floor(ages.length / 2)] : 0,
+  };
 }
 
 function requireYmd(value, field) {
@@ -768,6 +834,7 @@ export async function getDashboard({ from, to } = {}) {
       newMembers: card.newMembers,
       todayNewMembers: card.todayNewMembers,
     })),
+    memberProfile: await memberProfileSummary(today),
     topMonthlySpenders: await topMonthlySpenders(importedOrders),
     topFrequentCustomers: await topFrequentCustomers(importedOrders),
   };
